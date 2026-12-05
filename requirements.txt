@@ -1,0 +1,26 @@
+# Shared local dev environment. Services pin their own deps in services/*/pyproject.toml.
+# Setup: uv venv --python 3.12 && uv pip install -r requirements.txt
+
+# --- Runtime (shared by services) ---
+fastapi>=0.115
+uvicorn[standard]>=0.32
+httpx>=0.27
+tenacity>=9.0
+pydantic>=2.9
+pydantic-settings>=2.6
+structlog>=24.4
+prometheus-client>=0.21
+qdrant-client>=1.12
+redis>=5.2
+pymupdf>=1.24
+tiktoken>=0.8
+fastembed>=0.4
+python-multipart>=0.0.12
+
+# --- Dev / test / quality ---
+pytest>=8.3
+pytest-asyncio>=0.24
+respx>=0.21
+ruff>=0.8
+mypy>=1.13
+pre-commit>=4.0
