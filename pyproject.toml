@@ -1,0 +1,27 @@
+[project]
+name = "claimwise-rag"
+version = "0.1.0"
+description = "Scalable, observable RAG for insurance policy Q&A"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.uv.workspace]
+members = ["libs/*", "services/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]
+
+[tool.pytest.ini_options]
+markers = [
+  "integration: needs real dependencies (Qdrant, Redis)",
+  "e2e: needs the full Compose stack",
+  "eval: needs a real LLM",
+]
+addopts = "-m 'not integration and not e2e and not eval'"

@@ -1,0 +1,22 @@
+# Ownership by pipeline (see docs/DEV_PLAN.md). Default: both review.
+*                                   @maazhameed-py @Muhammad-Umair-984
+
+# Offline RAG, data platform, CI/CD, logging, evaluation: Umair
+/services/ingestion-api/            @Muhammad-Umair-984
+/services/ingestion-worker/         @Muhammad-Umair-984
+/services/embedder/                 @Muhammad-Umair-984
+/eval/                              @Muhammad-Umair-984
+/data/                              @Muhammad-Umair-984
+/.github/workflows/                 @Muhammad-Umair-984
+/infra/qdrant/                      @Muhammad-Umair-984
+/infra/loki/                        @Muhammad-Umair-984
+/infra/alloy/                       @Muhammad-Umair-984
+
+# Online RAG, serving platform, metrics, alerts, live VM: Maaz
+/services/query-api/                @maazhameed-py
+/services/llm-mock/                 @maazhameed-py
+/loadtest/                          @maazhameed-py
+/infra/grafana/                     @maazhameed-py
+/infra/prometheus/                  @maazhameed-py
+/infra/traefik/                     @maazhameed-py
+/docker-compose.yml                 @maazhameed-py
