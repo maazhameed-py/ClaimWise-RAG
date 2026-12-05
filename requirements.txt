@@ -27,3 +27,4 @@ pre-commit>=4.0
 
 # --- Local packages ---
 -e libs/common
+-e services/query-api
