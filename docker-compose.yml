@@ -9,7 +9,7 @@ services:
     <<: *defaults
     image: qdrant/qdrant:${QDRANT_VERSION:-v1.12.4}
     ports:
-      - "${QDRANT_HTTP_PORT:-6333}:6333"
+      - "127.0.0.1:${QDRANT_HTTP_PORT:-6333}:6333"
     volumes:
       - qdrant_data:/qdrant/storage
     healthcheck:
@@ -28,7 +28,11 @@ services:
     <<: *defaults
     image: redis:${REDIS_VERSION:-7.4-alpine}
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    # volatile-lru evicts only keys with a TTL, so queued jobs are never dropped.
+    command: >
+      redis-server --appendonly yes
+      --maxmemory 200mb --maxmemory-policy volatile-lru
     volumes:
       - redis_data:/data
     healthcheck:
