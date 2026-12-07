@@ -104,7 +104,7 @@ def test_logs_are_json_with_request_id_and_redaction(
 def test_settings_read_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SERVICE_NAME", "svc")
     monkeypatch.setenv("INTERNAL_TIMEOUT_S", "2.5")
-    settings = ServiceSettings()  # type: ignore[call-arg]  # name comes from env
+    settings = ServiceSettings()  # type: ignore[call-arg, unused-ignore]  # name comes from env
     assert settings.service_name == "svc"
     assert settings.internal_timeout_s == 2.5
 
