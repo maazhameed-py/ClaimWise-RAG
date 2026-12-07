@@ -20,9 +20,9 @@ Issue (task) → branch → commits → PR → CI green → review → squash me
 ## 2. Branches
 
 - `main` is protected and always deployable. No direct pushes, no force pushes.
-- Branch name: `<type>/<issue#>-<short-kebab-name>`
+- Branch name: `<type>/<issue#>-<short-kebab-name>`; for a grouped PR, `<type>/pr<n>-<short-kebab-name>`, e.g. `feat/pr1-query-answers`
   - `feat/23-qdrant-upsert`, `fix/57-retry-timeout`, `docs/4-architecture`, `test/61-locust-scenarios`, `ci/12-smoke-test`, `chore/9-deps`
-- One task per branch. Branches live less than one day; rebase on `main` if it moved: `git fetch && git rebase origin/main`.
+- One task, or one PR group from `DEV_PLAN.md`, per branch. Branches live less than one day; rebase on `main` if it moved: `git fetch && git rebase origin/main`.
 
 ## 3. Commits (Conventional Commits)
 

@@ -14,7 +14,7 @@
 
 - A feature closes when all its tasks are merged; an epic closes when all its features are closed.
 - IDs: `T2.3.1` = first task of feature `F2.3` of epic `E2`. Put the ID at the start of the issue title, e.g. `T2.3.1 Ingestion API`.
-- Branch name: `<type>/<issue#>-<short-name>`, e.g. `feat/41-groq-client`.
+- Branch name: `<type>/<issue#>-<short-name>`, e.g. `feat/41-groq-client`; for a grouped PR, `<type>/pr<n>-<short-name>`, e.g. `feat/pr1-query-answers`.
 
 ## Day 1 kickoff (before any feature code)
 
@@ -46,21 +46,23 @@
 
 ## PR grouping
 
-Agreed to save review time before the deadline: related tasks share a PR, five PRs each, on top of the PRs already open on 7 December. `#n` is a GitHub issue; `T…` tasks have no issue yet.
+Agreed to save review time before the deadline: related tasks share a PR, on top of the PRs already open on 7 December. `#n` is a GitHub issue; `T…` tasks have no issue yet.
 
 | PR | Maaz | Umair |
 | --- | --- | --- |
-| 1 | Query answers: #17, #18, #20, #21, #22, #24, #25, #26 | Dataset, parsing, embedder, Qdrant: T2.1.1, T2.1.2, T2.2.1 to T2.2.3, T3.1.1, T3.1.2, T5.1.1 |
-| 2 | Metrics and alerts: #48, #53, #54, #56 | Ingestion pipeline: T2.3.1 to T2.3.3, T2.4.1, T2.5.1, #66 |
-| 3 | Deployment: #38, #40, #41, #43, #44 | CI and project setup: #5, #8, #9, #11, #12, #13 |
-| 4 | Load and failure tests: #59, #61, #62, #63, #65, #67, #68, T8.1.2 | Logs and cluster: #50, #51, T5.2.1, T5.2.2 |
-| 5 | Docs and demo: #3, #71, #73, #75, #77 | Evaluation and results: T8.1.1, T8.2.1, T8.2.2, T8.3.0 to T8.3.4, #74 |
+| 1 | Query answers: #17, #18, #20, #21, #22, #24, #25, #26 | CI: #11 (small, goes first) |
+| 2 | Metrics and alerts: #48, #53, #54, #56 | Embedder and Qdrant collection: T3.1.1, T3.1.2, T5.1.1 |
+| 3 | Deployment: #38, #40, #41, #43, #44 | Dataset and parsing: T2.1.1, T2.1.2, T2.2.1 to T2.2.3 |
+| 4 | Load and failure tests: #59, #61, #62, #63, #65, #67, #68, T8.1.2 | Ingestion pipeline: T2.3.1 to T2.3.3, T2.4.1, T2.5.1, #66 |
+| 5 | Docs and demo: #3, #71, #73, #75, #77 | Project setup and checks: #5, #8, #9, #12, #13 |
+| 6 | | Logs and cluster: #50, #51, T5.2.1, T5.2.2 |
+| 7 | | Evaluation and results: T8.1.1, T8.2.1, T8.2.2, T8.3.0 to T8.3.4, #74 |
 
 Only if time allows: #28, #30, #32, #33, T2.4.2, T3.2.1, T8.2.3. #7 is closed by hand.
 
 - Start each PR from a fresh `main`.
 - Write `Closes` before every issue number, and list only work that is really done.
-- Umair's PR 1 unblocks real retrieval for query answers, so it goes first.
+- Umair's PR 2 unblocks real retrieval for query answers, so it follows CI directly.
 
 ## Cross-person dependencies
 
