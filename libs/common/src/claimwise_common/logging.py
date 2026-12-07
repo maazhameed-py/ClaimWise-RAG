@@ -32,6 +32,9 @@ def configure_logging(service: str, level: str = "INFO") -> None:
         event_dict["service"] = service
         return event_dict
 
+    # The middleware already logs each request as JSON.
+    logging.getLogger("uvicorn.access").disabled = True
+
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

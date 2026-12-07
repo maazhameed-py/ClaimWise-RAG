@@ -1,4 +1,5 @@
 import json
+import logging
 
 import pytest
 from claimwise_common import AppError, ServiceSettings, get_logger, install, timed_stage
@@ -139,3 +140,7 @@ def test_log_level_is_validated() -> None:
     )
     with pytest.raises(ValidationError):
         ServiceSettings.model_validate({"service_name": "s", "log_level": "verbose"})
+
+
+def test_uvicorn_access_log_is_disabled(client: TestClient) -> None:
+    assert logging.getLogger("uvicorn.access").disabled
