@@ -14,9 +14,11 @@ class FakeModel:
 
     def __init__(self) -> None:
         self.seen: list[str] = []
+        self.batch_sizes: list[int] = []
 
-    def embed(self, documents: list[str]) -> Iterator[NDArray[np.float32]]:
+    def embed(self, documents: list[str], batch_size: int) -> Iterator[NDArray[np.float32]]:
         self.seen.extend(documents)
+        self.batch_sizes.append(batch_size)
         for text in documents:
             yield np.array([len(text), 2.0, 0.0], dtype=np.float32)
 
@@ -46,6 +48,15 @@ def test_documents_are_embedded_in_order_and_normalised(
     assert np.linalg.norm(second) == pytest.approx(1.0)
     assert first[0] < second[0]
     assert model.seen == ["a", "abcd"]
+
+
+def test_inference_batch_size_comes_from_settings(
+    model: FakeModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(main, "load_model", lambda _: model)
+    with TestClient(main.create_app(Settings(embed_batch_size=4))) as c:
+        c.post("/embed", json={"texts": ["x"] * 10})
+    assert model.batch_sizes == [4]
 
 
 def test_queries_get_the_bge_prefix(client: TestClient, model: FakeModel) -> None:

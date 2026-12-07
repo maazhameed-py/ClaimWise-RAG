@@ -73,7 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def embed_texts(body: EmbedRequest, model: ModelDep) -> EmbedResponse:
         BATCH_SIZE.observe(len(body.texts))
         with timed_stage(settings.service_name, "embed"):
-            vectors = embed(model, body.texts, body.kind)
+            vectors = embed(model, body.texts, body.kind, settings.embed_batch_size)
         return EmbedResponse(model=settings.embed_model, dim=len(vectors[0]), vectors=vectors)
 
     return app
