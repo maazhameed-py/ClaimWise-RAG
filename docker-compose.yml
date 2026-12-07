@@ -46,6 +46,36 @@ services:
           cpus: "0.5"
           memory: 256m
 
+  # Reuses the embedder image; only embedder builds it, to avoid a tag race on `up --build`.
+  qdrant-init:
+    image: claimwise/embedder:local
+    pull_policy: never
+    command: ["python", "-m", "claimwise_common.collection"]
+    networks: [claimwise]
+    depends_on:
+      qdrant:
+        condition: service_healthy
+
+  embedder:
+    <<: *defaults
+    image: claimwise/embedder:local
+    build:
+      context: .
+      dockerfile: services/embedder/Dockerfile
+    environment:
+      EMBED_THREADS: 1 # matches the 1-CPU limit below
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+
 networks:
   claimwise:
 
