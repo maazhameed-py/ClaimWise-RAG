@@ -16,7 +16,8 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 
 BASE_URL = "https://ublinsurers.com/media/policy-wordings/"
 
-# Instructor-approved snapshot: file name -> policy_type (used in the chunk payload).
+# Snapshot, instructor approval pending (docs/DATASET.md).
+# File name -> policy_type (used in the chunk payload).
 SNAPSHOT = {
     "Domestic-Air-Travel-Policy-Wording.pdf": "travel",
     "Home-Insurance-Policy-Wording.pdf": "home",

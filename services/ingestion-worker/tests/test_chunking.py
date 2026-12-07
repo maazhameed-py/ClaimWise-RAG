@@ -37,10 +37,10 @@ def test_windows_overlap_and_stay_inside_a_section() -> None:
     chunks = split(pages, WordTokenizer(), size=10, overlap_pct=20)
 
     assert [(c.section, c.text.split()[0], len(c.text.split())) for c in chunks] == [
-        ("Exclusions", "e0", 10),
-        ("Exclusions", "e8", 10),
-        ("Exclusions", "e16", 9),
-        ("Claims", "c0", 5),
+        ("Exclusions", "Exclusions", 10),
+        ("Exclusions", "e7", 10),
+        ("Exclusions", "e15", 10),
+        ("Claims", "Claims", 6),
     ]
     assert [c.chunk_index for c in chunks] == [0, 1, 2, 3]
 
@@ -48,10 +48,14 @@ def test_windows_overlap_and_stay_inside_a_section() -> None:
 def test_section_spanning_pages_keeps_the_start_page_of_each_chunk() -> None:
     pages = [page(3, ("Conditions", True), (words("a", 6), False)), page(4, (words("b", 6), False))]
     chunks = split(pages, WordTokenizer(), size=6, overlap_pct=0)
-    assert [(c.page, c.text.split()[0]) for c in chunks] == [(3, "a0"), (4, "b0")]
+    assert [(c.page, c.text.split()[0]) for c in chunks] == [
+        (3, "Conditions"),
+        (3, "a5"),
+        (4, "b5"),
+    ]
 
 
-def test_text_before_first_heading_and_empty_sections() -> None:
+def test_consecutive_headings_accumulate_into_the_next_section() -> None:
     pages = [
         page(
             1,
@@ -64,7 +68,23 @@ def test_text_before_first_heading_and_empty_sections() -> None:
     chunks = split(pages, WordTokenizer(), size=50, overlap_pct=10)
     assert [(c.section, c.text) for c in chunks] == [
         (None, "Whereas the insured"),
-        ("Accident", "sudden event"),
+        ("Accident", "Definition Accident sudden event"),
+    ]
+
+
+def test_headings_at_the_end_are_kept() -> None:
+    pages = [
+        page(1, ("cover applies", False)),
+        page(2, ("AIRCRAFT DAMAGE", True), ("sum insured but limited to US$ 2,500", True)),
+    ]
+    chunks = split(pages, WordTokenizer(), size=50, overlap_pct=10)
+    assert [(c.page, c.section, c.text) for c in chunks] == [
+        (1, None, "cover applies"),
+        (
+            2,
+            "sum insured but limited to US$ 2,500",
+            "AIRCRAFT DAMAGE sum insured but limited to US$ 2,500",
+        ),
     ]
 
 
@@ -79,7 +99,7 @@ def test_every_token_is_covered(overlap_pct: int) -> None:
     pages = [page(1, ("S", True), (words("w", 103), False))]
     chunks = split(pages, WordTokenizer(), size=16, overlap_pct=overlap_pct)
     seen = {w for c in chunks for w in c.text.split()}
-    assert seen == {f"w{i}" for i in range(103)}
+    assert seen == {"S"} | {f"w{i}" for i in range(103)}
 
 
 def test_chunks_fit_the_shared_payload_schema() -> None:

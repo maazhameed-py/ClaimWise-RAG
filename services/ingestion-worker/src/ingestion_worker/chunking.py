@@ -24,20 +24,28 @@ class TextChunk:
 def sections(
     pages: list[Page], tokenizer: Tokenizer
 ) -> Iterator[tuple[str | None, list[int], list[int]]]:
-    """Yield (section, tokens, page of each token); text before the first heading has no section."""
+    """Yield (section, tokens, page of each token); text before the first heading has no section.
+
+    Heading text stays in the section's tokens so it is embedded too: short bold lines in the
+    wordings are often content ("limited to US$ 2,500"), not just titles. Consecutive headings
+    accumulate into the next section, and trailing headings are still emitted.
+    """
     section: str | None = None
     tokens: list[int] = []
     token_pages: list[int] = []
+    has_body = False
     for page in pages:
         for block in page.blocks:
+            if block.heading and has_body:
+                yield section, tokens, token_pages
+                tokens, token_pages, has_body = [], [], False
             if block.heading:
-                if tokens:
-                    yield section, tokens, token_pages
-                section, tokens, token_pages = block.text, [], []
+                section = block.text
             else:
-                ids = tokenizer.encode(block.text + "\n")
-                tokens += ids
-                token_pages += [page.number] * len(ids)
+                has_body = True
+            ids = tokenizer.encode(block.text + "\n")
+            tokens += ids
+            token_pages += [page.number] * len(ids)
     if tokens:
         yield section, tokens, token_pages
 

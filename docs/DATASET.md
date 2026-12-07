@@ -2,7 +2,7 @@
 
 ## Source and snapshot
 
-- Source: https://ublinsurers.com/media/policy-wordings (instructor-approved snapshot, see `PROJECT_OVERVIEW.md` §5).
+- Source: https://ublinsurers.com/media/policy-wordings (snapshot pending instructor approval, see `PROJECT_OVERVIEW.md` §5).
 - Frozen on 2026-12-07. The page lists exactly 5 PDFs; its script bundle lists the same 5.
 - Reproduce: `python scripts/download_dataset.py`. PDFs go to `data/` and are git-ignored.
 - `data/manifest.json` (committed) records name, URL, `policy_type`, size, SHA-256 and download date. Files whose hash already matches are not downloaded again.
@@ -17,7 +17,7 @@
 | Personal-Accident-Insurance-Policy-Wording.pdf | personal_accident | 3 | 0.5 MB | scanned |
 | Policy-Wording-ScheduleEx.-Countries.pdf | travel | 23 | 0.9 MB | text |
 
-Total: 62 pages, about 10.7 MB. With the defaults (512 tokens, 10% overlap) the snapshot gives 203 chunks: travel 68 + 77, home 32, motor 19, personal accident 7. Parsing takes about 62 s, almost all of it OCR.
+Total: 62 pages, about 10.7 MB. With the defaults (512 tokens, 10% overlap) the snapshot gives 210 chunks: travel 69 + 78, home 36, motor 19, personal accident 8. Parsing takes about 62 s, almost all of it OCR.
 
 ## Known parsing issues
 
