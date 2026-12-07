@@ -4,7 +4,7 @@ Scalable, observable RAG for insurance policy Q&A (FastAPI services, Qdrant clus
 Source of truth: `docs/PROJECT_OVERVIEW.md` (design), `docs/DEV_PLAN.md` (tasks), `docs/ENGINEERING_RULES.md` (rules). Read only the section you need, not whole files.
 
 ## How to work
-- One task (e.g. `T2.2.1`) per session, on its own branch `<type>/<issue#>-<name>`. Stay inside that task's scope; list anything else as a follow-up instead of doing it.
+- One PR group (see `docs/DEV_PLAN.md`, PR grouping) at a time, on its own branch `<type>/<issue#>-<name>`. Stay inside that group's scope; list anything else as a follow-up instead of doing it.
 - Plan first in 3 to 6 bullets, then implement. Ask only if a decision changes the design.
 - Read only the files you need. Search (grep/glob) before opening files; never read `data/`, PDFs, lock files, `.venv/` or generated results.
 - Keep replies short: what changed, how to test, open questions. No long explanations unless asked.
@@ -24,6 +24,8 @@ Source of truth: `docs/PROJECT_OVERVIEW.md` (design), `docs/DEV_PLAN.md` (tasks)
 ## Tests and checks
 - Add or update tests for the behaviour you changed (pytest; mock LLM and HTTP with respx; no network or model downloads in unit tests).
 - Before finishing, run only what is relevant: `ruff check --fix`, `ruff format`, `mypy <changed paths>`, `pytest <changed service>`. Fix failures; don't add `# noqa` or `type: ignore` without a reason.
+
+- Before opening a PR, review the whole diff against each task's checklist and `docs/openapi.yaml`. Test what must not match or be accepted, keep framework behaviour you wrap (e.g. exception headers), validate caller input, and say what was not verified.
 
 ## Stack conventions
 - Python 3.12, uv workspace, one `pyproject.toml` per service.
