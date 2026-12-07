@@ -28,16 +28,17 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          all=$(ls -d libs/*/ services/*/ 2>/dev/null | sed 's:/$::' | while read -r d; do
-            [ -f "$d/pyproject.toml" ] && echo "$d"; done)
+          all=$(for d in libs/* services/*; do
+            if [ -f "$d/pyproject.toml" ]; then echo "$d"; fi; done)
           if ! changed=$(git diff --name-only "$BASE" HEAD 2>/dev/null); then
             packages="$all"
           elif echo "$changed" | grep -qE '^(libs/|requirements\.txt$|pyproject\.toml$|\.python-version$|\.github/workflows/ci\.yml$)'; then
             packages="$all"
           else
-            packages=$(for d in $all; do echo "$changed" | grep -q "^$d/" && echo "$d"; done)
+            packages=$(for d in $all; do
+              if echo "$changed" | grep -q "^$d/"; then echo "$d"; fi; done)
           fi
-          services=$(for d in $packages; do [ -f "$d/Dockerfile" ] && echo "$d"; done)
+          services=$(for d in $packages; do if [ -f "$d/Dockerfile" ]; then echo "$d"; fi; done)
           echo "packages=$(echo $packages)" >> "$GITHUB_OUTPUT"
           echo "services=$(echo $services)" >> "$GITHUB_OUTPUT"
           echo "packages: ${packages:-none}; services: ${services:-none}"
