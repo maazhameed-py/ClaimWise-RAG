@@ -1,3 +1,4 @@
+import asyncio
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -82,7 +83,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def ready(http: HttpDep, qdrant: QdrantDep) -> JSONResponse:
         checks = {"qdrant": "ok", "embedder": "ok"}
         try:
-            await qdrant.get_collections()
+            if not await qdrant.collection_exists(settings.qdrant_collection):
+                checks["qdrant"] = "collection_missing"
         except (ResponseHandlingException, UnexpectedResponse):
             checks["qdrant"] = "unavailable"
         try:
@@ -103,8 +105,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         question = " ".join(body.question.split())
         try:
             with timed_stage(settings.service_name, "embed"):
-                vector = await embed_query(http, question)
-        except (httpx.HTTPError, RetryableStatus) as exc:
+                async with asyncio.timeout(settings.embedder_budget_s):
+                    vector = await embed_query(http, question)
+        except (httpx.HTTPError, RetryableStatus, TimeoutError) as exc:
             raise AppError("embedder_unavailable", "Embedding service unavailable", 503) from exc
         try:
             with timed_stage(settings.service_name, "retrieve"):

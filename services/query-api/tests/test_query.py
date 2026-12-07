@@ -25,6 +25,11 @@ async def populate(sync: AsyncQdrantClient) -> None:
         COLLECTION,
         vectors_config={"dense": models.VectorParams(size=3, distance=models.Distance.COSINE)},
     )
+    rows: list[tuple[str, int, str | None, list[float]]] = [
+        ("motor-private-car", 7, "Perils covered", [1, 0, 0]),
+        ("home-fire", 3, None, [0, 1, 0]),
+        ("travel-medical", 9, "Exclusions", [0.9, 0.1, 0]),
+    ]
     await sync.upsert(
         COLLECTION,
         points=[
@@ -33,14 +38,7 @@ async def populate(sync: AsyncQdrantClient) -> None:
                 vector={"dense": vec},
                 payload={"doc_id": doc, "page": page, "section": section, "text": f"text {i}"},
             )
-            for i, (doc, page, section, vec) in enumerate(
-                [
-                    ("motor-private-car", 7, "Perils covered", [1, 0, 0]),
-                    ("home-fire", 3, None, [0, 1, 0]),
-                    ("travel-medical", 9, "Exclusions", [0.9, 0.1, 0]),
-                ],
-                start=1,
-            )
+            for i, (doc, page, section, vec) in enumerate(rows, start=1)
         ],
     )
 
@@ -122,3 +120,37 @@ def test_ready_reports_dependencies(client: TestClient) -> None:
     assert resp.status_code == 503
     assert resp.json()["checks"] == {"qdrant": "ok", "embedder": "unavailable"}
     assert client.get("/health/live").status_code == 200
+
+
+@respx.mock
+def test_not_ready_without_collection(client: TestClient, qdrant: AsyncQdrantClient) -> None:
+    respx.get("http://embedder/health/ready").mock(return_value=httpx.Response(200))
+    assert client.get("/health/ready").status_code == 200
+    asyncio.run(qdrant.delete_collection(COLLECTION))
+    resp = client.get("/health/ready")
+    assert resp.status_code == 503
+    assert resp.json()["checks"]["qdrant"] == "collection_missing"
+
+
+@respx.mock
+def test_slow_embedder_is_cut_off_by_the_budget(qdrant: AsyncQdrantClient) -> None:
+    async def hang(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(5)
+        return embed_ok()
+
+    respx.post("http://embedder/embed").mock(side_effect=hang)
+    app = create_app(Settings(embedder_url="http://embedder", embedder_budget_s=0.1))
+    app.dependency_overrides[get_qdrant] = lambda: qdrant
+    app.dependency_overrides[get_http] = lambda: httpx.AsyncClient(base_url="http://embedder")
+    resp = TestClient(app).post("/query", json={"question": "q"})
+    assert resp.status_code == 503
+    assert resp.json()["error"]["code"] == "embedder_unavailable"
+
+
+@respx.mock
+def test_points_with_bad_payload_are_skipped(client: TestClient, qdrant: AsyncQdrantClient) -> None:
+    respx.post("http://embedder/embed").mock(return_value=embed_ok())
+    asyncio.run(qdrant.set_payload(COLLECTION, payload={"page": "n/a"}, points=[1]))
+    resp = client.post("/query", json={"question": "q"})
+    assert resp.status_code == 200
+    assert [s["doc_id"] for s in resp.json()["sources"]] == ["travel-medical"]

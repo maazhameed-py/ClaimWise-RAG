@@ -1,7 +1,6 @@
-from dataclasses import dataclass
-
 import httpx
-from claimwise_common import request_id
+from claimwise_common import get_logger, request_id
+from pydantic import BaseModel, ValidationError
 from qdrant_client import AsyncQdrantClient
 from tenacity import (
     retry,
@@ -15,11 +14,10 @@ class RetryableStatus(Exception):
     """Embedder answered 429 or 5xx."""
 
 
-@dataclass(frozen=True)
-class Chunk:
+class Chunk(BaseModel):
     doc_id: str
     page: int
-    section: str | None
+    section: str | None = None
     text: str
     score: float
 
@@ -49,14 +47,10 @@ async def search(
     result = await qdrant.query_points(
         collection, query=vector, using="dense", limit=top_k, with_payload=True
     )
-    return [
-        Chunk(
-            doc_id=p.payload["doc_id"],
-            page=p.payload["page"],
-            section=p.payload.get("section"),
-            text=p.payload["text"],
-            score=p.score,
-        )
-        for p in result.points
-        if p.payload
-    ]
+    chunks = []
+    for point in result.points:
+        try:
+            chunks.append(Chunk.model_validate({**(point.payload or {}), "score": point.score}))
+        except ValidationError:
+            get_logger().warning("invalid_payload_skipped", point_id=point.id)
+    return chunks
