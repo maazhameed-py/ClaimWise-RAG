@@ -22,7 +22,7 @@
 
 **1. Both: kickoff**
 - [ ] Confirm roles (Umair: offline side, Maaz: online side and lead), bonus picks and the daily sync times
-- [ ] Both: install Docker, Python 3.12, uv, pre-commit; create your own Groq and Gemini API keys (keep them in `.env` only)
+- [ ] Both: install Docker, Python 3.12, uv, pre-commit; create your own Groq API keys (several, comma-separated in `GROQ_API_KEYS`; keep them in `.env` only)
 
 **2. Maaz: repo setup**
 - [ ] Create the GitHub repo and invite Umair (Write access, or Admin if you want to share settings work)
@@ -149,23 +149,23 @@ Most work runs in parallel. These are the places where one person's task needs t
 ## E2 Dataset and ingestion (Umair)
 
 - [ ] **F2.1 Dataset snapshot and manifest** · M0 · Umair
-  - [ ] **T2.1.1 Download script and manifest**
-    - [ ] Download the policy PDFs once; `data/manifest.json` with name, URL, size, SHA-256, date
-    - [ ] Store PDFs outside git (shared drive or release asset)
+  - [x] **T2.1.1 Download script and manifest**
+    - [x] Download the policy PDFs once; `data/manifest.json` with name, URL, size, SHA-256, date
+    - [x] Store PDFs outside git (shared drive or release asset)
   - [ ] **T2.1.2 Dataset doc**
-    - [ ] Policy list by type (motor, home, travel, …), known parsing issues
+    - [x] Policy list by type (motor, home, travel, …), known parsing issues (`docs/DATASET.md`)
     - [ ] Send to the instructor for approval
 
-- [ ] **F2.2 Parsing and chunking** · M0 · Umair
-  - [ ] **T2.2.1 PDF parser**
-    - [ ] PyMuPDF text per page; strip headers, footers and extra whitespace
-    - [ ] Flag pages with almost no text (scanned)
-  - [ ] **T2.2.2 Chunker**
-    - [ ] Token-based size and overlap from config (256 / 512 / 1,024; 0 / 10 / 20%)
-    - [ ] Detect section headings and attach them to chunks
-  - [ ] **T2.2.3 Chunk schema in `libs/common`**
-    - [ ] `doc_id`, `doc_hash`, `doc_version`, `page`, `section`, `chunk_index`, `text`
-    - [ ] Unit tests on a sample PDF
+- [x] **F2.2 Parsing and chunking** · M0 · Umair
+  - [x] **T2.2.1 PDF parser**
+    - [x] PyMuPDF text per page; strip headers, footers and extra whitespace
+    - [x] Flag pages with almost no text (scanned); OCR them with Tesseract
+  - [x] **T2.2.2 Chunker**
+    - [x] Token-based size and overlap from config (256 / 512 / 1,024; 0 / 10 / 20%)
+    - [x] Detect section headings and attach them to chunks
+  - [x] **T2.2.3 Chunk schema in `libs/common`**
+    - [x] `doc_id`, `doc_hash`, `doc_version`, `policy_type` (indexed), `page`, `section`, `chunk_index`, `text`
+    - [x] Unit tests on a sample PDF
 
 - [ ] **F2.3 Queue and workers** · M1 · Umair
   - [ ] **T2.3.1 Ingestion API**
@@ -221,7 +221,7 @@ Most work runs in parallel. These are the places where one person's task needs t
     - [ ] Unit test with a mocked response
   - [ ] **T4.2.2 Bounded retries and fallback**
     - [ ] tenacity: 3 attempts, exponential backoff on 429 and 5xx
-    - [ ] Gemini fallback; graceful 503 with a clear message after the last attempt
+    - [ ] Rotate across `GROQ_API_KEYS` on 429, then fall back to `openai/gpt-oss-20b`; graceful 503 with a clear message after the last attempt
   - [ ] **T4.2.3 Token and cost metrics**
     - [ ] `llm_tokens_total{direction}`, `llm_cost_usd_total` from a price table; LLM latency histogram
 
@@ -332,7 +332,7 @@ Most work runs in parallel. These are the places where one person's task needs t
     - [ ] Calls `/query` per question; saves answer, contexts, latency
     - [ ] Throttles to the rate limit; resumes after failures
   - [ ] **T8.2.2 Metrics and report**
-    - [ ] Faithfulness, answer relevancy, context precision, context recall, answer correctness (Gemini judge)
+    - [ ] Faithfulness, answer relevancy, context precision, context recall, answer correctness (Groq judge, throttled to the free-tier limits; run overnight if needed)
     - [ ] Abstention accuracy scored separately for unanswerable and irrelevant
     - [ ] JSON + Markdown table output; baseline run Tuesday night
   - [ ] **T8.2.3 (Stretch) RAG quality panel in Grafana** (Umair)
@@ -388,4 +388,3 @@ Most work runs in parallel. These are the places where one person's task needs t
 - Strategy and playbook (shared doc): https://claude.ai/artifact/PTSVJWnoPh3SqJoqcgdBhS
 - Dataset (policy wordings): https://ublinsurers.com/media/policy-wordings
 - Groq rate limits: https://console.groq.com/docs/rate-limits
-- Gemini API pricing and free tier: https://ai.google.dev/pricing
