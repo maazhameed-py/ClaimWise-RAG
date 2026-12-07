@@ -22,4 +22,4 @@ def test_payload_indexes_are_ensured_every_run() -> None:
     ensure_collection(client, "policies", 384)
     ensure_collection(client, "policies", 384)
     fields = [c.args[1] for c in client.create_payload_index.call_args_list]
-    assert fields == ["doc_id", "doc_hash", "doc_id", "doc_hash"]
+    assert fields == ["doc_id", "doc_hash", "policy_type"] * 2

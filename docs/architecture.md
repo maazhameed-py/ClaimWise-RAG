@@ -11,7 +11,7 @@ flowchart LR
         GW --> Q[query-api xN :8000]
         Q --> E[embedder xN :8001]
         Q --> R[(Redis :6379)]
-        Q --> LLM[Groq, Gemini fallback]
+        Q --> LLM[Groq, key rotation]
     end
     subgraph Offline["Offline pipeline"]
         P[PDFs] --> GW

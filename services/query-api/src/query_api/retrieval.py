@@ -2,8 +2,9 @@ import re
 
 import httpx
 from claimwise_common import get_logger, request_id
+from claimwise_common.chunk import ChunkPayload
 from prometheus_client import Histogram
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 from qdrant_client import AsyncQdrantClient, models
 from tenacity import (
     retry,
@@ -17,11 +18,7 @@ class RetryableStatus(Exception):
     """A dependency answered 429 or 5xx."""
 
 
-class Chunk(BaseModel):
-    doc_id: str
-    page: int
-    section: str | None = None
-    text: str
+class Chunk(ChunkPayload):
     score: float
 
 

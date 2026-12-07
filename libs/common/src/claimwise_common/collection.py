@@ -7,7 +7,7 @@ from claimwise_common.logging import configure_logging, get_logger
 
 DENSE = "dense"
 SPARSE = "sparse"
-KEYWORD_FIELDS = ("doc_id", "doc_hash")
+KEYWORD_FIELDS = ("doc_id", "doc_hash", "policy_type")
 
 
 class CollectionSettings(BaseSettings):

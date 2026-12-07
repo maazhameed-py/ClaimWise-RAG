@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 import respx
+from claimwise_common.chunk import ChunkPayload
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -42,6 +43,19 @@ def qdrant() -> AsyncQdrantClient:
     return client
 
 
+def chunk_payload(doc: str, page: int, section: str | None, text: str) -> dict[str, object]:
+    return ChunkPayload(
+        doc_id=doc,
+        doc_hash="h",
+        doc_version=1,
+        policy_type="other",
+        page=page,
+        section=section,
+        chunk_index=0,
+        text=text,
+    ).model_dump()
+
+
 async def populate(sync: AsyncQdrantClient) -> None:
     await sync.create_collection(
         COLLECTION,
@@ -58,7 +72,7 @@ async def populate(sync: AsyncQdrantClient) -> None:
             models.PointStruct(
                 id=i,
                 vector={"dense": vec},
-                payload={"doc_id": doc, "page": page, "section": section, "text": f"text {i}"},
+                payload=chunk_payload(doc, page, section, f"text {i}"),
             )
             for i, (doc, page, section, vec) in enumerate(rows, start=1)
         ],
@@ -295,7 +309,7 @@ def test_two_policy_types_retrieve_from_each(client: TestClient, qdrant: AsyncQd
 
 
 def test_context_is_capped_but_keeps_the_best_block() -> None:
-    chunks = [Chunk(doc_id="d", page=1, text="x" * 100, score=1) for _ in range(3)]
+    chunks = [Chunk.model_validate(chunk_payload("d", 1, None, "x" * 100) | {"score": 1})] * 3
     assert build_messages("q", chunks, max_chars=10)[1] == 1
     assert build_messages("q", chunks, max_chars=250)[1] == 2
 

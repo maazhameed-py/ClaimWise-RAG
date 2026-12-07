@@ -28,4 +28,5 @@ pre-commit>=4.0
 # --- Local packages ---
 -e libs/common
 -e services/embedder
+-e services/ingestion-worker
 -e services/query-api
