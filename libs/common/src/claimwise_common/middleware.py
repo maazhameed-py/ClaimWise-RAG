@@ -1,3 +1,4 @@
+import re
 import time
 import uuid
 
@@ -12,6 +13,8 @@ from claimwise_common.logging import configure_logging, get_logger
 from claimwise_common.metrics import ERRORS, LATENCY, REQUESTS
 from claimwise_common.settings import ServiceSettings
 
+_VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
+
 
 class ObservabilityMiddleware:
     """Request ID, metrics and one JSON access-log line per request."""
@@ -25,7 +28,9 @@ class ObservabilityMiddleware:
             await self.app(scope, receive, send)
             return
 
-        rid = Headers(scope=scope).get("x-request-id") or uuid.uuid4().hex
+        rid = Headers(scope=scope).get("x-request-id", "")
+        if not _VALID_REQUEST_ID.fullmatch(rid):
+            rid = uuid.uuid4().hex
         structlog.contextvars.bind_contextvars(request_id=rid)
         status = 500
         start = time.perf_counter()

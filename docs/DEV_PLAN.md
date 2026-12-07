@@ -9,12 +9,12 @@
 | --- | --- | --- | --- |
 | Epic | Issue | `type:epic` | No |
 | Feature | Sub-issue of its epic, assigned a milestone and owner | `type:feature` | No |
-| Task | Sub-issue of its feature, 2 to 4 hours of work | `type:task` | Yes, one PR per task |
+| Task | Sub-issue of its feature, 2 to 4 hours of work | `type:task` | Yes, grouped into PRs (see [PR grouping](#pr-grouping)) |
 | Subtask | Checklist (`- [ ]`) in the task's description | none | No |
 
 - A feature closes when all its tasks are merged; an epic closes when all its features are closed.
 - IDs: `T2.3.1` = first task of feature `F2.3` of epic `E2`. Put the ID at the start of the issue title, e.g. `T2.3.1 Ingestion API`.
-- Branch name: `<type>/<issue#>-<short-name>`, e.g. `feat/41-groq-client`.
+- Branch name: `<type>/<issue#>-<short-name>`, e.g. `feat/41-groq-client`; for a grouped PR, `<type>/pr<n>-<short-name>`, e.g. `feat/pr1-query-answers`.
 
 ## Day 1 kickoff (before any feature code)
 
@@ -43,6 +43,26 @@
 - [ ] Both: contracts PR (`openapi.yaml`, chunk payload schema, Qdrant collection definition, shared logger and metrics in `libs/common`); Maaz adds the architecture doc
 
 **4. Then:** feature work for M0 (see milestones below). Day 1 goal: one question answered with citations through `docker compose up --build -d`, tagged `v0.1.0`.
+
+## PR grouping
+
+Agreed to save review time before the deadline: related tasks share a PR, on top of the PRs already open on 7 December. `#n` is a GitHub issue; `T…` tasks have no issue yet.
+
+| PR | Maaz | Umair |
+| --- | --- | --- |
+| 1 | Query answers: #17, #18, #20, #21, #22, #24, #25, #26 | CI: #11 (small, goes first) |
+| 2 | Metrics and alerts: #48, #53, #54, #56 | Embedder and Qdrant collection: T3.1.1, T3.1.2, T5.1.1 |
+| 3 | Deployment: #38, #40, #41, #43, #44 | Dataset and parsing: T2.1.1, T2.1.2, T2.2.1 to T2.2.3 |
+| 4 | Load and failure tests: #59, #61, #62, #63, #65, #67, #68, T8.1.2 | Ingestion pipeline: T2.3.1 to T2.3.3, T2.4.1, T2.5.1, #66 |
+| 5 | Docs and demo: #3, #71, #73, #75, #77 | Project setup and checks: #5, #8, #9, #12, #13 |
+| 6 | | Logs and cluster: #50, #51, T5.2.1, T5.2.2 |
+| 7 | | Evaluation and results: T8.1.1, T8.2.1, T8.2.2, T8.3.0 to T8.3.4, #74 |
+
+Only if time allows: #28, #30, #32, #33, T2.4.2, T3.2.1, T8.2.3. #7 is closed by hand.
+
+- Start each PR from a fresh `main`.
+- Write `Closes` before every issue number, and list only work that is really done.
+- Umair's PR 2 unblocks real retrieval for query answers, so it follows CI directly.
 
 ## Cross-person dependencies
 

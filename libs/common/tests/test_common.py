@@ -1,11 +1,12 @@
 import json
+import logging
 
 import pytest
 from claimwise_common import AppError, ServiceSettings, get_logger, install, timed_stage
-from claimwise_common.logging import REDACTED
+from claimwise_common.logging import REDACTED, redact_processor
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 
 class Body(BaseModel):
@@ -103,6 +104,43 @@ def test_logs_are_json_with_request_id_and_redaction(
 def test_settings_read_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SERVICE_NAME", "svc")
     monkeypatch.setenv("INTERNAL_TIMEOUT_S", "2.5")
-    settings = ServiceSettings()
+    settings = ServiceSettings()  # type: ignore[call-arg, unused-ignore]  # name comes from env
     assert settings.service_name == "svc"
     assert settings.internal_timeout_s == 2.5
+
+
+@pytest.mark.parametrize(
+    "name", ["groq_api_key", "x-api-key", "client_secret", "db_password", "accessToken"]
+)
+def test_secret_fields_are_redacted(name: str) -> None:
+    assert redact_processor(None, "info", {name: "s"})[name] == REDACTED
+
+
+@pytest.mark.parametrize("name", ["prompt_tokens", "completion_tokens", "cache_key"])
+def test_non_secret_fields_stay_visible(name: str) -> None:
+    assert redact_processor(None, "info", {name: 7})[name] == 7
+
+
+def test_http_error_keeps_its_headers(client: TestClient) -> None:
+    resp = client.post("/app-error")
+    assert resp.status_code == 405
+    assert resp.headers["Allow"] == "GET"
+
+
+@pytest.mark.parametrize("bad", ["a" * 129, "has space", "<script>"])
+def test_invalid_request_id_is_replaced(client: TestClient, bad: str) -> None:
+    resp = client.get("/items/1", headers={"X-Request-ID": bad})
+    assert resp.headers["X-Request-ID"] != bad
+
+
+def test_log_level_is_validated() -> None:
+    assert (
+        ServiceSettings.model_validate({"service_name": "s", "log_level": "debug"}).log_level
+        == "DEBUG"
+    )
+    with pytest.raises(ValidationError):
+        ServiceSettings.model_validate({"service_name": "s", "log_level": "verbose"})
+
+
+def test_uvicorn_access_log_is_disabled(client: TestClient) -> None:
+    assert logging.getLogger("uvicorn.access").disabled
