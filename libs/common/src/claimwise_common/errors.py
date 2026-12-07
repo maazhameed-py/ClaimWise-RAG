@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -21,12 +23,14 @@ def request_id() -> str:
     return str(structlog.contextvars.get_contextvars().get("request_id", ""))
 
 
-def error_response(code: str, message: str, status_code: int) -> JSONResponse:
+def error_response(
+    code: str, message: str, status_code: int, headers: Mapping[str, str] | None = None
+) -> JSONResponse:
     rid = request_id()
     return JSONResponse(
         {"error": {"code": code, "message": message, "request_id": rid}},
         status_code=status_code,
-        headers={"X-Request-ID": rid},
+        headers={**(headers or {}), "X-Request-ID": rid},
     )
 
 
@@ -37,7 +41,9 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
-        return error_response(f"http_{exc.status_code}", str(exc.detail), exc.status_code)
+        return error_response(
+            f"http_{exc.status_code}", str(exc.detail), exc.status_code, exc.headers
+        )
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

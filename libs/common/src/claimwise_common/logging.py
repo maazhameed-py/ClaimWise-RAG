@@ -5,7 +5,11 @@ from typing import Any
 import structlog
 from structlog.typing import EventDict, WrappedLogger
 
-_SENSITIVE = re.compile(r"key|token|secret|authorization|password", re.IGNORECASE)
+# Anchored at the end of the name, so prompt_tokens and cache_key stay visible.
+_SENSITIVE = re.compile(
+    r"(api[-_]?key|(secret|private|access)[-_]?key|token|secret|password|authorization)$",
+    re.IGNORECASE,
+)
 REDACTED = "[REDACTED]"
 
 
