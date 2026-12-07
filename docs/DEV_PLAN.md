@@ -191,12 +191,12 @@ Most work runs in parallel. These are the places where one person's task needs t
 
 ## E3 Embedding service (Umair, Maaz for the cache)
 
-- [ ] **F3.1 Embedder API** · M0 · Umair
-  - [ ] **T3.1.1 Embed endpoint**
-    - [ ] `POST /embed` with a batch of texts; bge-small-en-v1.5 baked into the image
-    - [ ] Same normalisation for documents and queries (bge query prefix for queries)
-  - [ ] **T3.1.2 Health and metrics**
-    - [ ] Liveness and readiness (model loaded); embed latency histogram, batch size
+- [x] **F3.1 Embedder API** · M0 · Umair
+  - [x] **T3.1.1 Embed endpoint**
+    - [x] `POST /embed` with a batch of texts; bge-small-en-v1.5 baked into the image
+    - [x] Same normalisation for documents and queries (bge query prefix for queries)
+  - [x] **T3.1.2 Health and metrics**
+    - [x] Liveness and readiness (model loaded); embed latency histogram, batch size
 
 - [ ] **F3.2 Redis embedding cache** · M3 · Maaz (same Redis cache code as the answer cache)
   - [ ] **T3.2.1 Cache by text hash**
@@ -254,10 +254,10 @@ Most work runs in parallel. These are the places where one person's task needs t
 
 ## E5 Vector database (Umair)
 
-- [ ] **F5.1 Single node** · M0 · Umair
-  - [ ] **T5.1.1 Qdrant service and collection**
-    - [ ] Named volume for persistence; init script creating the collection with named vectors `dense` (384 dims, cosine) and `sparse` (BM25, IDF modifier)
-    - [ ] Payload indexes on `doc_id` and `doc_hash`
+- [x] **F5.1 Single node** · M0 · Umair
+  - [x] **T5.1.1 Qdrant service and collection**
+    - [x] Named volume for persistence; init script creating the collection with named vectors `dense` (384 dims, cosine) and `sparse` (BM25, IDF modifier)
+    - [x] Payload indexes on `doc_id` and `doc_hash`
 
 - [ ] **F5.2 3-node cluster** · M2 · Umair
   - [ ] **T5.2.1 Distributed mode**

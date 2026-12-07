@@ -46,6 +46,35 @@ services:
           cpus: "0.5"
           memory: 256m
 
+  qdrant-init:
+    image: claimwise/embedder:local
+    build:
+      context: .
+      dockerfile: services/embedder/Dockerfile
+    command: ["python", "-m", "claimwise_common.collection"]
+    networks: [claimwise]
+    depends_on:
+      qdrant:
+        condition: service_healthy
+
+  embedder:
+    <<: *defaults
+    image: claimwise/embedder:local
+    build:
+      context: .
+      dockerfile: services/embedder/Dockerfile
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+
 networks:
   claimwise:
 
