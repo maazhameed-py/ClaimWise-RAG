@@ -74,34 +74,52 @@ LlmHttpDep = Annotated[httpx.AsyncClient, Depends(get_llm_http)]
 LlmKeysDep = Annotated[Iterator[str], Depends(get_llm_keys)]
 
 
+async def ask_llm(
+    messages: list[dict[str, str]],
+    http: httpx.AsyncClient,
+    keys: Iterator[str],
+    settings: Settings,
+) -> tuple[str, str]:
+    """Reply and the model that gave it: the main model first, then the smaller fallback."""
+    attempts = (
+        (settings.llm_model, settings.llm_budget_s),
+        (settings.llm_fallback_model, settings.llm_fallback_budget_s),
+    )
+    failure: Exception | None = None
+    for model, budget_s in attempts:
+        try:
+            async with asyncio.timeout(budget_s):
+                return await complete(http, keys, messages, model, settings), model
+        except (httpx.HTTPError, RetryableStatus, LLMError, TimeoutError) as exc:
+            get_logger().error("llm_failed", model=model, error=type(exc).__name__, detail=str(exc))
+            failure = exc
+    message = "The answer service is busy or unavailable. Please try again shortly."
+    raise AppError("llm_unavailable", message, 503) from failure
+
+
 async def generate(
     question: str,
     chunks: list[Chunk],
     http: httpx.AsyncClient,
     keys: Iterator[str],
     settings: Settings,
-) -> tuple[str, list[Source]] | None:
-    """Cited answer and its sources, or None to abstain."""
+) -> tuple[tuple[str, list[Source]] | None, str]:
+    """(cited answer and sources, or None to abstain), and the model used."""
     if not chunks or chunks[0].score < settings.abstain_score_threshold:
         get_logger().info("abstained", reason="low_score")
-        return None
+        return None, settings.llm_model
     messages, blocks = build_messages(question, chunks, settings.context_max_chars)
-    try:
-        with timed_stage(settings.service_name, "llm"):
-            async with asyncio.timeout(settings.llm_budget_s):
-                raw = await complete(http, keys, messages, settings)
-    except (httpx.HTTPError, RetryableStatus, LLMError, TimeoutError) as exc:
-        get_logger().error("llm_failed", error=type(exc).__name__, detail=str(exc))
-        message = "The answer service is busy or unavailable. Please try again shortly."
-        raise AppError("llm_unavailable", message, 503) from exc
+    with timed_stage(settings.service_name, "llm"):
+        raw, model = await ask_llm(messages, http, keys, settings)
     if NOT_FOUND in raw:
         get_logger().info("abstained", reason="not_found")
-        return None
+        return None, model
     answer, refs = resolve_citations(raw, blocks)
     if not refs:
         get_logger().warning("abstained", reason="no_citation")
-        return None
-    return answer, [Source(ref=n, **chunks[n - 1].model_dump(exclude={"text"})) for n in refs]
+        return None, model
+    sources = [Source(ref=n, **chunks[n - 1].model_dump(exclude={"text"})) for n in refs]
+    return (answer, sources), model
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -181,7 +199,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise AppError("vector_db_unavailable", "Vector database unavailable", 503) from exc
 
         get_logger().info("retrieved", doc_ids=[c.doc_id for c in chunks], hits=len(chunks))
-        result = await generate(question, chunks, llm_http, llm_keys, settings)
+        result, model = await generate(question, chunks, llm_http, llm_keys, settings)
         answer, sources = result or (ABSTAIN_ANSWER, [])
         return QueryResponse(
             request_id=request_id(),
@@ -189,7 +207,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             abstained=result is None,
             sources=sources,
             latency_ms=round((time.perf_counter() - start) * 1000),
-            config={"top_k": settings.top_k, "model": settings.llm_model},
+            config={"top_k": settings.top_k, "model": model},
         )
 
     return app

@@ -84,6 +84,12 @@ services:
       dockerfile: services/query-api/Dockerfile
     ports:
       - "127.0.0.1:${QUERY_API_PORT:-8000}:8000"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TOP_K: ${TOP_K:-5}
+      ABSTAIN_SCORE_THRESHOLD: ${ABSTAIN_SCORE_THRESHOLD:-0.30}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
+      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-openai/gpt-oss-20b}
     secrets: [groq_api_keys]
     depends_on:
       qdrant-init:

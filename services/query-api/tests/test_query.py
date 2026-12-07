@@ -1,5 +1,6 @@
 import asyncio
 import itertools
+import json
 from unittest.mock import AsyncMock
 
 import httpx
@@ -244,12 +245,12 @@ def test_rate_limited_key_is_replaced_by_the_next(client: TestClient) -> None:
 @pytest.mark.parametrize(
     ("reply", "attempts"),
     [
-        (httpx.Response(429), 3),
-        (httpx.Response(500), 3),
-        (httpx.Response(401), 1),
-        (httpx.Response(200, json={}), 1),
-        (llm_ok("Covered [1], but", finish="length"), 1),
-        (llm_ok("  "), 1),
+        (httpx.Response(429), 6),
+        (httpx.Response(500), 6),
+        (httpx.Response(401), 2),
+        (httpx.Response(200, json={}), 2),
+        (llm_ok("Covered [1], but", finish="length"), 2),
+        (llm_ok("  "), 2),
     ],
 )
 @respx.mock
@@ -301,3 +302,28 @@ def test_context_is_capped_but_keeps_the_best_block() -> None:
 
 def test_citation_lists_are_split_and_invalid_numbers_dropped() -> None:
     assert resolve_citations("A [1, 3]. B [0].", blocks=3) == ("A [1][3]. B.", [1, 3])
+
+
+@respx.mock
+def test_fallback_model_answers_when_the_main_model_fails(client: TestClient) -> None:
+    route = respx.post(LLM_URL).mock(side_effect=[httpx.Response(429)] * 3 + [llm_ok()])
+    body = ask(client).json()
+    assert body["config"]["model"] == "openai/gpt-oss-20b"
+    sent = [json.loads(c.request.content)["model"] for c in route.calls]
+    assert sent == ["openai/gpt-oss-120b"] * 3 + ["openai/gpt-oss-20b"]
+
+
+@respx.mock
+def test_slow_main_model_leaves_time_for_the_fallback(qdrant: AsyncQdrantClient) -> None:
+    async def hang_on_main(request: httpx.Request) -> httpx.Response:
+        if b"gpt-oss-120b" in request.content:
+            await asyncio.sleep(5)
+        return llm_ok()
+
+    respx.post(LLM_URL).mock(side_effect=hang_on_main)
+    app = create_app(settings(llm_budget_s=0.1))
+    app.dependency_overrides[get_qdrant] = lambda: qdrant
+    app.dependency_overrides[get_http] = lambda: httpx.AsyncClient(base_url="http://embedder")
+    use_llm(app)
+    body = ask(TestClient(app)).json()
+    assert body["config"]["model"] == "openai/gpt-oss-20b"

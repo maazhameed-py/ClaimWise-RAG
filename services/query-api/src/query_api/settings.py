@@ -26,12 +26,15 @@ class Settings(ServiceSettings):
     groq_api_keys: SecretStr  # comma-separated; env var or Docker secret
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_model: str = "openai/gpt-oss-120b"
-    llm_timeout_s: float = 10.0  # per attempt
-    llm_budget_s: float = 15.0  # all attempts together
+    llm_fallback_model: str = "openai/gpt-oss-20b"
+    llm_timeout_s: float = 6.0  # per attempt
+    llm_budget_s: float = 10.0  # all attempts on the main model
+    llm_fallback_budget_s: float = 5.0  # all attempts on the fallback model
     llm_max_tokens: int = 1000  # includes the model's reasoning tokens
     llm_reasoning_effort: str = "low"
     llm_prices_usd_per_m: dict[str, tuple[float, float]] = {
         "openai/gpt-oss-120b": (0.33, 0.71),  # input, output
+        "openai/gpt-oss-20b": (0.17, 0.36),
     }
 
     @property
@@ -42,6 +45,7 @@ class Settings(ServiceSettings):
     def _check_llm(self) -> Self:
         if not self.groq_keys:
             raise ValueError("GROQ_API_KEYS has no key")
-        if self.llm_model not in self.llm_prices_usd_per_m:
-            raise ValueError(f"no price for model {self.llm_model}")
+        for model in (self.llm_model, self.llm_fallback_model):
+            if model not in self.llm_prices_usd_per_m:
+                raise ValueError(f"no price for model {model}")
         return self

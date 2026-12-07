@@ -52,7 +52,7 @@ Ports are defaults, set per service in `.env`.
 | client to `query-api` | sync HTTP via gateway | LLM path up to 15 s | answer, sources, or abstention |
 | `query-api` to `embedder` | sync HTTP | 5 s | retry up to 3 on timeout and 5xx |
 | `query-api` to Qdrant | sync gRPC/HTTP | 5 s | hybrid Query API call |
-| `query-api` to LLM | sync HTTPS | 15 s | tenacity 3 attempts, each on the next Groq key, then 503 |
+| `query-api` to LLM | sync HTTPS | 15 s | tenacity 3 attempts across `GROQ_API_KEYS`, then `gpt-oss-20b`, then 503 |
 | `query-api` to Redis | sync | 1 s | cache miss on failure, never an error |
 | client to `ingestion-api` | sync, returns `202` + `job_id` | 5 s | validates type and size |
 | `ingestion-api` to `ingestion-worker` | **queue** (Redis list) | none | decouples upload from processing |

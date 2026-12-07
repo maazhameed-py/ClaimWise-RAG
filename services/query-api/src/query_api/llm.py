@@ -35,12 +35,12 @@ class _Completion(BaseModel):
     usage: _Usage
 
 
-def _record_usage(usage: _Usage, settings: Settings) -> None:
+def _record_usage(usage: _Usage, model: str, settings: Settings) -> None:
     TOKENS.labels("input").inc(usage.prompt_tokens)
     TOKENS.labels("output").inc(usage.completion_tokens)
-    price_in, price_out = settings.llm_prices_usd_per_m[settings.llm_model]
+    price_in, price_out = settings.llm_prices_usd_per_m[model]
     COST.inc((usage.prompt_tokens * price_in + usage.completion_tokens * price_out) / 1_000_000)
-    get_logger().info("llm_usage", **usage.model_dump())
+    get_logger().info("llm_usage", model=model, **usage.model_dump())
 
 
 @upstream_retry
@@ -48,6 +48,7 @@ async def complete(
     http: httpx.AsyncClient,
     keys: Iterator[str],
     messages: list[dict[str, str]],
+    model: str,
     settings: Settings,
 ) -> str:
     """One chat completion. Every attempt takes the next key, so a retry avoids a limited one."""
@@ -55,7 +56,7 @@ async def complete(
         "/chat/completions",
         headers={"Authorization": f"Bearer {next(keys)}"},
         json={
-            "model": settings.llm_model,
+            "model": model,
             "messages": messages,
             "temperature": 0,
             "max_completion_tokens": settings.llm_max_tokens,
@@ -72,7 +73,7 @@ async def complete(
         choice = completion.choices[0]
     except (ValidationError, IndexError) as exc:
         raise LLMError("malformed completion") from exc
-    _record_usage(completion.usage, settings)
+    _record_usage(completion.usage, model, settings)
     # A cut-off answer may be missing the exclusions that apply, so it is not served.
     if choice.finish_reason != "stop" or not choice.message.content.strip():
         raise LLMError(f"incomplete completion: {choice.finish_reason}")
