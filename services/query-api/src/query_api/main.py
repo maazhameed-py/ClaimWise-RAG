@@ -1,6 +1,7 @@
 import asyncio
+import itertools
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -8,15 +9,19 @@ import httpx
 from claimwise_common import AppError, get_logger, install, request_id, timed_stage
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
-from query_api.retrieval import RetryableStatus, embed_query, search
+from query_api.answer import ABSTAIN_ANSWER, NOT_FOUND, build_messages, resolve_citations
+from query_api.llm import LLMError, complete
+from query_api.retrieval import Chunk, RetryableStatus, embed_query, search
 from query_api.settings import Settings
 
 
 class QueryRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     question: str = Field(min_length=1, max_length=1000)
 
 
@@ -34,6 +39,7 @@ class QueryResponse(BaseModel):
     abstained: bool
     sources: list[Source]
     latency_ms: int
+    config: dict[str, str | int]
 
 
 def get_settings(request: Request) -> Settings:
@@ -46,6 +52,16 @@ def get_http(request: Request) -> httpx.AsyncClient:
     return client
 
 
+def get_llm_http(request: Request) -> httpx.AsyncClient:
+    client: httpx.AsyncClient = request.app.state.llm_http
+    return client
+
+
+def get_llm_keys(request: Request) -> Iterator[str]:
+    keys: Iterator[str] = request.app.state.llm_keys
+    return keys
+
+
 def get_qdrant(request: Request) -> AsyncQdrantClient:
     client: AsyncQdrantClient = request.app.state.qdrant
     return client
@@ -54,6 +70,38 @@ def get_qdrant(request: Request) -> AsyncQdrantClient:
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 HttpDep = Annotated[httpx.AsyncClient, Depends(get_http)]
 QdrantDep = Annotated[AsyncQdrantClient, Depends(get_qdrant)]
+LlmHttpDep = Annotated[httpx.AsyncClient, Depends(get_llm_http)]
+LlmKeysDep = Annotated[Iterator[str], Depends(get_llm_keys)]
+
+
+async def generate(
+    question: str,
+    chunks: list[Chunk],
+    http: httpx.AsyncClient,
+    keys: Iterator[str],
+    settings: Settings,
+) -> tuple[str, list[Source]] | None:
+    """Cited answer and its sources, or None to abstain."""
+    if not chunks or chunks[0].score < settings.abstain_score_threshold:
+        get_logger().info("abstained", reason="low_score")
+        return None
+    messages, blocks = build_messages(question, chunks, settings.context_max_chars)
+    try:
+        with timed_stage(settings.service_name, "llm"):
+            async with asyncio.timeout(settings.llm_budget_s):
+                raw = await complete(http, keys, messages, settings)
+    except (httpx.HTTPError, RetryableStatus, LLMError, TimeoutError) as exc:
+        get_logger().error("llm_failed", error=type(exc).__name__, detail=str(exc))
+        message = "The answer service is busy or unavailable. Please try again shortly."
+        raise AppError("llm_unavailable", message, 503) from exc
+    if NOT_FOUND in raw:
+        get_logger().info("abstained", reason="not_found")
+        return None
+    answer, refs = resolve_citations(raw, blocks)
+    if not refs:
+        get_logger().warning("abstained", reason="no_citation")
+        return None
+    return answer, [Source(ref=n, **chunks[n - 1].model_dump(exclude={"text"})) for n in refs]
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -67,8 +115,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.qdrant = AsyncQdrantClient(
             url=settings.qdrant_url, timeout=settings.qdrant_timeout_s
         )
+        app.state.llm_http = httpx.AsyncClient(
+            base_url=settings.llm_base_url, timeout=settings.llm_timeout_s
+        )
+        app.state.llm_keys = itertools.cycle(settings.groq_keys)
         yield
         await app.state.http.aclose()
+        await app.state.llm_http.aclose()
         await app.state.qdrant.close()
 
     app = FastAPI(title="query-api", lifespan=lifespan)
@@ -99,7 +152,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/query", response_model=QueryResponse)
     async def query(
-        body: QueryRequest, settings: SettingsDep, http: HttpDep, qdrant: QdrantDep
+        body: QueryRequest,
+        settings: SettingsDep,
+        http: HttpDep,
+        qdrant: QdrantDep,
+        llm_http: LlmHttpDep,
+        llm_keys: LlmKeysDep,
     ) -> QueryResponse:
         start = time.perf_counter()
         question = " ".join(body.question.split())
@@ -111,20 +169,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise AppError("embedder_unavailable", "Embedding service unavailable", 503) from exc
         try:
             with timed_stage(settings.service_name, "retrieve"):
-                chunks = await search(qdrant, settings.qdrant_collection, vector, settings.top_k)
+                chunks = await search(
+                    qdrant,
+                    settings.qdrant_collection,
+                    vector,
+                    question,
+                    settings.top_k,
+                    settings.per_type_k,
+                )
         except (ResponseHandlingException, UnexpectedResponse) as exc:
             raise AppError("vector_db_unavailable", "Vector database unavailable", 503) from exc
 
         get_logger().info("retrieved", doc_ids=[c.doc_id for c in chunks], hits=len(chunks))
+        result = await generate(question, chunks, llm_http, llm_keys, settings)
+        answer, sources = result or (ABSTAIN_ANSWER, [])
         return QueryResponse(
             request_id=request_id(),
-            answer="",
-            abstained=False,
-            sources=[
-                Source(ref=i, doc_id=c.doc_id, page=c.page, section=c.section, score=c.score)
-                for i, c in enumerate(chunks, start=1)
-            ],
+            answer=answer,
+            abstained=result is None,
+            sources=sources,
             latency_ms=round((time.perf_counter() - start) * 1000),
+            config={"top_k": settings.top_k, "model": settings.llm_model},
         )
 
     return app

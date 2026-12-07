@@ -1,16 +1,37 @@
 import asyncio
+import itertools
 from unittest.mock import AsyncMock
 
 import httpx
 import pytest
 import respx
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from qdrant_client import AsyncQdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException
-from query_api.main import create_app, get_http, get_qdrant
+from query_api.answer import ABSTAIN_ANSWER, build_messages, resolve_citations
+from query_api.main import create_app, get_http, get_llm_http, get_llm_keys, get_qdrant
+from query_api.retrieval import Chunk, detect_policy_types
 from query_api.settings import Settings
 
 COLLECTION = "policies"
+LLM_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+
+def settings(**overrides: object) -> Settings:
+    values = {"embedder_url": "http://embedder", "groq_api_keys": "key-a,key-b"}
+    return Settings.model_validate(values | overrides)
+
+
+def llm_ok(content: str = "Flood is covered [1].", finish: str = "stop") -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "choices": [{"message": {"content": content}, "finish_reason": finish}],
+            "usage": {"prompt_tokens": 100, "completion_tokens": 20},
+        },
+    )
 
 
 @pytest.fixture
@@ -43,13 +64,22 @@ async def populate(sync: AsyncQdrantClient) -> None:
     )
 
 
+def use_llm(app: FastAPI) -> None:
+    keys = itertools.cycle(["key-a", "key-b"])
+    app.dependency_overrides[get_llm_keys] = lambda: keys
+    app.dependency_overrides[get_llm_http] = lambda: httpx.AsyncClient(
+        base_url="https://api.groq.com/openai/v1"
+    )
+
+
 @pytest.fixture
 def client(qdrant: AsyncQdrantClient) -> TestClient:
-    app = create_app(Settings(top_k=2, embedder_url="http://embedder"))
+    app = create_app(settings(top_k=2))
     app.dependency_overrides[get_qdrant] = lambda: qdrant
     app.dependency_overrides[get_http] = lambda: httpx.AsyncClient(
         base_url="http://embedder", timeout=1
     )
+    use_llm(app)
     return TestClient(app, raise_server_exceptions=False)
 
 
@@ -60,6 +90,7 @@ def embed_ok() -> httpx.Response:
 @respx.mock
 def test_query_returns_top_k_sources_in_score_order(client: TestClient) -> None:
     route = respx.post("http://embedder/embed").mock(return_value=embed_ok())
+    respx.post(LLM_URL).mock(return_value=llm_ok("Covered [1]. Excluded [2]."))
     resp = client.post(
         "/query",
         json={"question": "  Does motor  cover flood? "},
@@ -85,6 +116,7 @@ def test_query_returns_top_k_sources_in_score_order(client: TestClient) -> None:
 @respx.mock
 def test_embedder_5xx_is_retried_then_succeeds(client: TestClient) -> None:
     route = respx.post("http://embedder/embed").mock(side_effect=[httpx.Response(503), embed_ok()])
+    respx.post(LLM_URL).mock(return_value=llm_ok())
     assert client.post("/query", json={"question": "q"}).status_code == 200
     assert route.call_count == 2
 
@@ -139,9 +171,10 @@ def test_slow_embedder_is_cut_off_by_the_budget(qdrant: AsyncQdrantClient) -> No
         return embed_ok()
 
     respx.post("http://embedder/embed").mock(side_effect=hang)
-    app = create_app(Settings(embedder_url="http://embedder", embedder_budget_s=0.1))
+    app = create_app(settings(embedder_budget_s=0.1))
     app.dependency_overrides[get_qdrant] = lambda: qdrant
     app.dependency_overrides[get_http] = lambda: httpx.AsyncClient(base_url="http://embedder")
+    use_llm(app)
     resp = TestClient(app).post("/query", json={"question": "q"})
     assert resp.status_code == 503
     assert resp.json()["error"]["code"] == "embedder_unavailable"
@@ -150,7 +183,121 @@ def test_slow_embedder_is_cut_off_by_the_budget(qdrant: AsyncQdrantClient) -> No
 @respx.mock
 def test_points_with_bad_payload_are_skipped(client: TestClient, qdrant: AsyncQdrantClient) -> None:
     respx.post("http://embedder/embed").mock(return_value=embed_ok())
+    respx.post(LLM_URL).mock(return_value=llm_ok())
     asyncio.run(qdrant.set_payload(COLLECTION, payload={"page": "n/a"}, points=[1]))
     resp = client.post("/query", json={"question": "q"})
     assert resp.status_code == 200
     assert [s["doc_id"] for s in resp.json()["sources"]] == ["travel-medical"]
+
+
+def ask(client: TestClient, question: str = "Does motor cover flood?") -> httpx.Response:
+    respx.post("http://embedder/embed").mock(return_value=embed_ok())
+    return client.post("/query", json={"question": question})
+
+
+@respx.mock
+def test_answer_returns_only_cited_sources_and_records_usage(client: TestClient) -> None:
+    route = respx.post(LLM_URL).mock(return_value=llm_ok("Medical is excluded 【2†x】 [9]."))
+    body = ask(client).json()
+    assert body["answer"] == "Medical is excluded [2]."
+    assert body["abstained"] is False
+    assert [(s["ref"], s["doc_id"]) for s in body["sources"]] == [(2, "travel-medical")]
+    assert body["config"] == {"top_k": 2, "model": "openai/gpt-oss-120b"}
+    sent = route.calls.last.request
+    assert sent.headers["Authorization"] == "Bearer key-a"
+    assert b"[1] (motor-private-car, p. 7, Perils covered) text 1" in sent.content
+    metrics = client.get("/metrics").text
+    for name in ("llm_tokens_total", "llm_cost_usd_total", "retrieval_top_score", 'stage="llm"'):
+        assert name in metrics
+
+
+@pytest.mark.parametrize(
+    "question", ["Does my policy cover a spacecraft launch?", "What is the price of Bitcoin?"]
+)
+@pytest.mark.parametrize("reply", ["NOT_FOUND", "NOT_FOUND.", "Bitcoin costs a lot."])
+@respx.mock
+def test_unanswerable_questions_abstain(client: TestClient, question: str, reply: str) -> None:
+    respx.post(LLM_URL).mock(return_value=llm_ok(reply))
+    body = ask(client, question).json()
+    assert (body["abstained"], body["answer"], body["sources"]) == (True, ABSTAIN_ANSWER, [])
+
+
+@respx.mock
+def test_low_score_abstains_without_calling_the_llm(qdrant: AsyncQdrantClient) -> None:
+    llm = respx.post(LLM_URL).mock(return_value=llm_ok())
+    app = create_app(settings(abstain_score_threshold=1.01))
+    app.dependency_overrides[get_qdrant] = lambda: qdrant
+    app.dependency_overrides[get_http] = lambda: httpx.AsyncClient(base_url="http://embedder")
+    use_llm(app)
+    assert ask(TestClient(app)).json()["abstained"] is True
+    assert llm.call_count == 0
+
+
+@respx.mock
+def test_rate_limited_key_is_replaced_by_the_next(client: TestClient) -> None:
+    route = respx.post(LLM_URL).mock(side_effect=[httpx.Response(429), llm_ok()])
+    assert ask(client).status_code == 200
+    used = [c.request.headers["Authorization"] for c in route.calls]
+    assert used == ["Bearer key-a", "Bearer key-b"]
+
+
+@pytest.mark.parametrize(
+    ("reply", "attempts"),
+    [
+        (httpx.Response(429), 3),
+        (httpx.Response(500), 3),
+        (httpx.Response(401), 1),
+        (httpx.Response(200, json={}), 1),
+        (llm_ok("Covered [1], but", finish="length"), 1),
+        (llm_ok("  "), 1),
+    ],
+)
+@respx.mock
+def test_llm_failures_give_a_clear_503(
+    client: TestClient, reply: httpx.Response, attempts: int
+) -> None:
+    route = respx.post(LLM_URL).mock(return_value=reply)
+    resp = ask(client)
+    assert resp.status_code == 503
+    assert resp.json()["error"]["code"] == "llm_unavailable"
+    assert route.call_count == attempts
+
+
+def test_blank_question_is_rejected(client: TestClient) -> None:
+    assert client.post("/query", json={"question": "   "}).status_code == 422
+
+
+@pytest.mark.parametrize("keys", ["", " , "])
+def test_settings_require_a_key(keys: str) -> None:
+    with pytest.raises(ValidationError):
+        settings(groq_api_keys=keys)
+
+
+def test_policy_types_are_detected_as_whole_words() -> None:
+    assert detect_policy_types("Compare Motor and home policies") == ["motor", "home"]
+    assert detect_policy_types("personal accident while on trips") == [
+        "travel",
+        "personal_accident",
+    ]
+    assert detect_policy_types("Is a carpet or a homeowner's accident covered?") == []
+
+
+@respx.mock
+def test_two_policy_types_retrieve_from_each(client: TestClient, qdrant: AsyncQdrantClient) -> None:
+    for point, policy_type in ((1, "motor"), (2, "home"), (3, "travel")):
+        payload = {"policy_type": policy_type}
+        asyncio.run(qdrant.set_payload(COLLECTION, payload=payload, points=[point]))
+    llm = respx.post(LLM_URL).mock(return_value=llm_ok("Both [1] [2]."))
+    body = ask(client, "Compare motor and home cover").json()
+    assert [s["doc_id"] for s in body["sources"]] == ["motor-private-car", "home-fire"]
+    assert b"travel-medical" not in llm.calls.last.request.content
+
+
+def test_context_is_capped_but_keeps_the_best_block() -> None:
+    chunks = [Chunk(doc_id="d", page=1, text="x" * 100, score=1) for _ in range(3)]
+    assert build_messages("q", chunks, max_chars=10)[1] == 1
+    assert build_messages("q", chunks, max_chars=250)[1] == 2
+
+
+def test_citation_lists_are_split_and_invalid_numbers_dropped() -> None:
+    assert resolve_citations("A [1, 3]. B [0].", blocks=3) == ("A [1][3]. B.", [1, 3])

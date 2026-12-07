@@ -221,7 +221,7 @@ Most work runs in parallel. These are the places where one person's task needs t
     - [ ] Unit test with a mocked response
   - [ ] **T4.2.2 Bounded retries and fallback**
     - [ ] tenacity: 3 attempts, exponential backoff on 429 and 5xx
-    - [ ] Gemini fallback; graceful 503 with a clear message after the last attempt
+    - [ ] Next Groq key on each attempt (no second provider); graceful 503 with a clear message after the last attempt
   - [ ] **T4.2.3 Token and cost metrics**
     - [ ] `llm_tokens_total{direction}`, `llm_cost_usd_total` from a price table; LLM latency histogram
 

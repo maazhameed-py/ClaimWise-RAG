@@ -109,7 +109,7 @@ We deliberately do **not** build conversational RAG (chat memory), agentic RAG (
 | Citations | Map each `[n]` back to its source; return only cited sources; drop citations to numbers that don't exist | on | none |
 | Caching | Exact-question answer cache and embedding cache in Redis | on from M3 | on / off (latency only) |
 
-Prompt skeleton (lives in `services/query-api/prompts/answer.txt`, versioned with the code):
+Prompt skeleton (lives in `services/query-api/src/query_api/answer.txt`, versioned with the code):
 
 ```text
 You are an insurance policy assistant. Answer ONLY from the numbered context below.

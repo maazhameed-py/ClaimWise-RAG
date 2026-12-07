@@ -110,7 +110,8 @@ def test_settings_read_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["groq_api_key", "x-api-key", "client_secret", "db_password", "accessToken"]
+    "name",
+    ["groq_api_key", "groq_api_keys", "x-api-key", "client_secret", "db_password", "accessToken"],
 )
 def test_secret_fields_are_redacted(name: str) -> None:
     assert redact_processor(None, "info", {name: "s"})[name] == REDACTED
