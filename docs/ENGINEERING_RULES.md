@@ -148,7 +148,7 @@ We use a test pyramid: many fast unit tests, fewer integration tests, a few end-
 
 - Real keys live only in `.env` (git-ignored), Docker secrets and GitHub Actions secrets. `.env.example` has dummy values only.
 - Keys are never pasted in chat, issues, PRs, logs or screenshots. The log redaction filter removes fields matching `key`, `token`, `secret`, `authorization`.
-- Each teammate uses their own Groq and Gemini keys locally; the shared deployment uses repo/VM secrets.
+- Each teammate uses their own Groq keys locally (comma-separated in `GROQ_API_KEYS`); the shared deployment uses repo/VM secrets.
 - If a key leaks: revoke it at the provider immediately, then clean up.
 - The dataset snapshot is frozen; changing it needs a PR to the dataset doc and a new manifest.
 

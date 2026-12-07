@@ -40,7 +40,7 @@ flowchart LR
         GW --> Q[query-api x N]
         Q --> E[embedder x N]
         Q --> R[(Redis cache)]
-        Q --> LLM[LLM API: Groq, Gemini fallback]
+        Q --> LLM[LLM API: Groq, key rotation]
     end
     subgraph Offline["Offline pipeline (ingestion)"]
         P[Policy PDFs] --> IA[ingestion-api]
@@ -147,7 +147,7 @@ When abstaining: `"abstained": true`, `"answer": "I could not find this in the p
 | Embeddings | BAAI/bge-small-en-v1.5 (384 dims); bge-base-en-v1.5 as an experiment option |
 | Reranker | BAAI/bge-reranker-base |
 | Vector DB | Qdrant, distributed mode, 3 nodes, `shard_number=2`, `replication_factor=2` |
-| LLM | Groq free tier: `openai/gpt-oss-120b` (answers), `openai/gpt-oss-20b` (experiments); Gemini 2.5 Flash as judge and fallback |
+| LLM | Groq free tier: `openai/gpt-oss-120b` (answers), `openai/gpt-oss-20b` (experiments and fallback); Ragas judge on Groq `openai/gpt-oss-120b`, throttled and run overnight. Several keys in `GROQ_API_KEYS` |
 | Gateway | Traefik (Docker provider) |
 | Queue / cache | Redis |
 | Monitoring | Prometheus, Grafana, cAdvisor; Loki + Grafana Alloy for logs |
@@ -244,4 +244,3 @@ Details: see `DEV_PLAN.md`. Working rules: see `ENGINEERING_RULES.md`.
 - Strategy and playbook (shared doc): https://claude.ai/artifact/PTSVJWnoPh3SqJoqcgdBhS
 - Dataset (policy wordings): https://ublinsurers.com/media/policy-wordings
 - Groq rate limits: https://console.groq.com/docs/rate-limits
-- Gemini API pricing and free tier: https://ai.google.dev/pricing
