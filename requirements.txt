@@ -24,3 +24,6 @@ respx>=0.21
 ruff>=0.8
 mypy>=1.13
 pre-commit>=4.0
+
+# --- Local packages ---
+-e libs/common
