@@ -32,12 +32,15 @@
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
     margin-top: 10px; flex-wrap: wrap; }
   .count { color: var(--muted); font-size: .85rem; }
-  #upload { margin-top: 24px; }
-  #upload input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
+  .actions { display: flex; gap: 8px; align-items: center; }
+  button.plus { width: 2.4em; height: 2.4em; font-size: 1.2rem; line-height: 1; color: var(--text);
+    background: var(--chip); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+  .uploadbox { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .uploadbox input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
     border-radius: 8px; padding: 8px 10px; }
-  #upload .row { gap: 8px; margin-top: 10px; }
-  #upload input[type=password] { flex: 1; min-width: 0; }
-  #upload input[type=text] { width: 7em; }
+  .uploadbox .row { gap: 8px; margin-top: 8px; }
+  .uploadbox input[type=password] { flex: 1; min-width: 0; }
+  .uploadbox input[type=text] { width: 6em; }
   button.ask { background: var(--accent); color: var(--accent-text); border: 0; border-radius: 8px;
     padding: 10px 22px; font: inherit; font-weight: 600; cursor: pointer; }
   button.ask:disabled { opacity: .55; cursor: progress; }
@@ -74,25 +77,28 @@
       placeholder="e.g. Is flood damage covered under my motor policy?"></textarea>
     <div class="row">
       <span class="count" id="count">0 / 1000</span>
-      <button class="ask" id="ask" type="submit">Ask</button>
+      <span class="actions">
+        <button class="plus" id="plus" type="button" aria-label="Add a PDF document" title="Add a PDF document">+</button>
+        <button class="ask" id="ask" type="submit">Ask</button>
+      </span>
+    </div>
+    <input id="file" type="file" accept="application/pdf" hidden>
+    <div class="uploadbox" id="uploadbox" hidden>
+      <div id="picked" class="count"></div>
+      <div class="row" id="creds">
+        <input id="user" type="text" value="admin" autocomplete="username" aria-label="Upload user">
+        <input id="pass" type="password" autocomplete="current-password"
+          placeholder="Upload password" aria-label="Upload password">
+        <button class="ask" id="send" type="button">Upload</button>
+        <button class="plus" id="cancel" type="button" aria-label="Cancel upload">&times;</button>
+      </div>
+      <div class="count" id="upload-status" role="status"></div>
     </div>
     <div class="examples" id="examples" aria-label="Example questions"></div>
   </form>
 
   <div id="out" aria-live="polite"></div>
 
-  <form id="upload" class="card">
-    <h2>Add a policy document</h2>
-    <p class="sub">Upload a PDF and it becomes searchable within seconds. Needs the upload login.</p>
-    <input id="file" type="file" accept="application/pdf" required>
-    <div class="row">
-      <input id="user" type="text" value="admin" autocomplete="username" aria-label="Upload user">
-      <input id="pass" type="password" autocomplete="current-password" placeholder="Upload password"
-        aria-label="Upload password" required>
-      <button class="ask" id="send" type="submit">Upload</button>
-    </div>
-    <div class="count" id="upload-status" role="status"></div>
-  </form>
 </main>
 
 <script>
@@ -200,13 +206,20 @@ async function submit(question) {
   }
 }
 
-const upload = document.getElementById("upload");
+const plus = document.getElementById("plus");
+const fileInput = document.getElementById("file");
+const box = document.getElementById("uploadbox");
 const uploadStatus = document.getElementById("upload-status");
+const creds = document.getElementById("creds");
+const userInput = document.getElementById("user");
+const passInput = document.getElementById("pass");
+const send = document.getElementById("send");
 const POLL_MS = 2000;
 const POLL_TRIES = 90;
+const SAVED = "claimwise-upload-login";
 
-async function uploadPdf(file, user, password) {
-  const auth = { Authorization: "Basic " + btoa(user + ":" + password) };
+async function uploadPdf(file, login) {
+  const auth = { Authorization: "Basic " + btoa(login) };
   const data = new FormData();
   data.append("file", file);
   const resp = await fetch("/ingest", { method: "POST", headers: auth, body: data });
@@ -214,7 +227,7 @@ async function uploadPdf(file, user, password) {
   const body = await resp.json().catch(() => null);
   if (!resp.ok) throw new Error((body && body.error && body.error.message) || "Upload failed (" + resp.status + ").");
   for (let i = 0; i < POLL_TRIES; i++) {
-    uploadStatus.textContent = "Processing… (" + body.job_id.slice(0, 8) + ")";
+    uploadStatus.textContent = "Processing " + file.name + "…";
     await new Promise((r) => setTimeout(r, POLL_MS));
     const job = await (await fetch("/ingest/" + body.job_id, { headers: auth })).json();
     if (job.status === "done" || job.status === "duplicate_skipped") return job;
@@ -223,22 +236,41 @@ async function uploadPdf(file, user, password) {
   throw new Error("Still processing; check again in a minute.");
 }
 
-upload.addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const send = document.getElementById("send");
+async function startUpload() {
+  const file = fileInput.files[0];
+  const login = sessionStorage.getItem(SAVED) || userInput.value + ":" + passInput.value;
+  if (!file || login.endsWith(":")) return;
   send.disabled = true;
   uploadStatus.textContent = "Uploading…";
   try {
-    const job = await uploadPdf(document.getElementById("file").files[0],
-      document.getElementById("user").value, document.getElementById("pass").value);
+    const job = await uploadPdf(file, login);
+    sessionStorage.setItem(SAVED, login);
+    creds.hidden = true;
     uploadStatus.textContent = job.status === "duplicate_skipped"
-      ? "Already indexed, nothing to add." : "Done: " + job.chunks + " chunks indexed. You can ask about it now.";
+      ? file.name + " was already indexed." : file.name + ": " + job.chunks + " chunks indexed. You can ask about it now.";
   } catch (e) {
+    sessionStorage.removeItem(SAVED);
+    creds.hidden = false;
     uploadStatus.textContent = e.message;
   } finally {
     send.disabled = false;
+    fileInput.value = "";
   }
+}
+
+plus.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  box.hidden = false;
+  document.getElementById("picked").textContent = "Selected: " + file.name;
+  uploadStatus.textContent = "";
+  if (sessionStorage.getItem(SAVED)) { creds.hidden = true; startUpload(); }
+  else { creds.hidden = false; passInput.focus(); }
 });
+send.addEventListener("click", startUpload);
+passInput.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); startUpload(); } });
+document.getElementById("cancel").addEventListener("click", () => { fileInput.value = ""; box.hidden = true; });
 
 form.addEventListener("submit", (ev) => {
   ev.preventDefault();

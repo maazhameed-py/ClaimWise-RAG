@@ -159,9 +159,17 @@ services:
     secrets: [groq_api_keys]
     labels:
       traefik.enable: "true"
-      traefik.http.routers.query.rule: "Path(`/`) || Path(`/query`) || PathPrefix(`/health`) || Path(`/docs`) || Path(`/openapi.json`)"
+      traefik.http.routers.query.rule: "Path(`/`) || PathPrefix(`/health`) || Path(`/docs`) || Path(`/openapi.json`)"
       traefik.http.routers.query.entrypoints: web
       traefik.http.services.query.loadbalancer.server.port: "8000"
+      # Per-client limit on the only endpoint that spends LLM tokens; raise it for load tests.
+      traefik.http.routers.ask.rule: "Path(`/query`)"
+      traefik.http.routers.ask.entrypoints: web
+      traefik.http.routers.ask.service: query
+      traefik.http.routers.ask.middlewares: ask-limit
+      traefik.http.middlewares.ask-limit.ratelimit.average: "${QUERY_RATE_PER_S:-2}"
+      traefik.http.middlewares.ask-limit.ratelimit.burst: "${QUERY_RATE_BURST:-10}"
+      traefik.http.middlewares.ask-limit.ratelimit.sourcecriterion.ipstrategy.depth: "1"
     depends_on:
       qdrant-init:
         condition: service_completed_successfully
@@ -390,19 +398,6 @@ services:
         limits:
           cpus: "0.5"
           memory: 256m
-
-  # Public URL without opening any port: docker compose --profile tunnel up -d
-  # Needs CLOUDFLARE_TUNNEL_TOKEN; point the tunnel's public hostname at http://gateway:80.
-  tunnel:
-    <<: *defaults
-    profiles: [tunnel]
-    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2024.12.2}
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
-    depends_on:
-      gateway:
-        condition: service_healthy
 
 secrets:
   groq_api_keys:
