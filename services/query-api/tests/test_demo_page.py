@@ -32,3 +32,10 @@ def test_page_has_no_external_resources_and_never_injects_model_text_as_html() -
 def test_page_is_not_part_of_the_api_schema() -> None:
     client, _ = page()
     assert "/" not in client.get("/openapi.json").json()["paths"]
+
+
+def test_page_has_an_upload_form_that_sends_the_login_and_polls_the_job() -> None:
+    _, html = page()
+    assert 'id="upload"' in html and 'accept="application/pdf"' in html
+    assert 'fetch("/ingest"' in html and '"Basic "' in html
+    assert "duplicate_skipped" in html and '"failed"' in html
