@@ -32,6 +32,12 @@
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
     margin-top: 10px; flex-wrap: wrap; }
   .count { color: var(--muted); font-size: .85rem; }
+  #upload { margin-top: 24px; }
+  #upload input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; }
+  #upload .row { gap: 8px; margin-top: 10px; }
+  #upload input[type=password] { flex: 1; min-width: 0; }
+  #upload input[type=text] { width: 7em; }
   button.ask { background: var(--accent); color: var(--accent-text); border: 0; border-radius: 8px;
     padding: 10px 22px; font: inherit; font-weight: 600; cursor: pointer; }
   button.ask:disabled { opacity: .55; cursor: progress; }
@@ -74,6 +80,19 @@
   </form>
 
   <div id="out" aria-live="polite"></div>
+
+  <form id="upload" class="card">
+    <h2>Add a policy document</h2>
+    <p class="sub">Upload a PDF and it becomes searchable within seconds. Needs the upload login.</p>
+    <input id="file" type="file" accept="application/pdf" required>
+    <div class="row">
+      <input id="user" type="text" value="admin" autocomplete="username" aria-label="Upload user">
+      <input id="pass" type="password" autocomplete="current-password" placeholder="Upload password"
+        aria-label="Upload password" required>
+      <button class="ask" id="send" type="submit">Upload</button>
+    </div>
+    <div class="count" id="upload-status" role="status"></div>
+  </form>
 </main>
 
 <script>
@@ -180,6 +199,46 @@ async function submit(question) {
     ask.textContent = "Ask";
   }
 }
+
+const upload = document.getElementById("upload");
+const uploadStatus = document.getElementById("upload-status");
+const POLL_MS = 2000;
+const POLL_TRIES = 90;
+
+async function uploadPdf(file, user, password) {
+  const auth = { Authorization: "Basic " + btoa(user + ":" + password) };
+  const data = new FormData();
+  data.append("file", file);
+  const resp = await fetch("/ingest", { method: "POST", headers: auth, body: data });
+  if (resp.status === 401) throw new Error("Wrong upload user or password.");
+  const body = await resp.json().catch(() => null);
+  if (!resp.ok) throw new Error((body && body.error && body.error.message) || "Upload failed (" + resp.status + ").");
+  for (let i = 0; i < POLL_TRIES; i++) {
+    uploadStatus.textContent = "Processing… (" + body.job_id.slice(0, 8) + ")";
+    await new Promise((r) => setTimeout(r, POLL_MS));
+    const job = await (await fetch("/ingest/" + body.job_id, { headers: auth })).json();
+    if (job.status === "done" || job.status === "duplicate_skipped") return job;
+    if (job.status === "failed") throw new Error(job.error || "The document could not be processed.");
+  }
+  throw new Error("Still processing; check again in a minute.");
+}
+
+upload.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const send = document.getElementById("send");
+  send.disabled = true;
+  uploadStatus.textContent = "Uploading…";
+  try {
+    const job = await uploadPdf(document.getElementById("file").files[0],
+      document.getElementById("user").value, document.getElementById("pass").value);
+    uploadStatus.textContent = job.status === "duplicate_skipped"
+      ? "Already indexed, nothing to add." : "Done: " + job.chunks + " chunks indexed. You can ask about it now.";
+  } catch (e) {
+    uploadStatus.textContent = e.message;
+  } finally {
+    send.disabled = false;
+  }
+});
 
 form.addEventListener("submit", (ev) => {
   ev.preventDefault();
