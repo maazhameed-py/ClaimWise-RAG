@@ -217,35 +217,35 @@ Most work runs in parallel. These are the places where one person's task needs t
 
 ## E4 Query pipeline (Maaz)
 
-- [ ] **F4.1 Query API and retrieval** · M0 · Maaz
-  - [ ] **T4.1.1 `POST /query`**
-    - [ ] Request-ID middleware from `libs/common`; embed the query via the embedder
-    - [ ] Qdrant search with top-k from config; return chunks with payload
-  - [ ] **T4.1.2 Retrieval statistics**
-    - [ ] Histogram of top score, number of hits, retrieval latency; retrieved `doc_id`s in the log
-  - [ ] **T4.1.3 Cross-document retrieval**
-    - [ ] Detect policy types named in the question (motor, home, travel, …)
-    - [ ] Two or more types: top-3 per type via Qdrant payload filter, then merge
+- [x] **F4.1 Query API and retrieval** · M0 · Maaz
+  - [x] **T4.1.1 `POST /query`**
+    - [x] Request-ID middleware from `libs/common`; embed the query via the embedder
+    - [x] Qdrant search with top-k from config; return chunks with payload
+  - [x] **T4.1.2 Retrieval statistics**
+    - [x] Histogram of top score, number of hits, retrieval latency; retrieved `doc_id`s in the log
+  - [x] **T4.1.3 Cross-document retrieval**
+    - [x] Detect policy types named in the question (motor, home, travel, …)
+    - [x] Two or more types: top-3 per type via Qdrant payload filter, then merge
 
-- [ ] **F4.2 LLM client** · M1 · Maaz
-  - [ ] **T4.2.1 Groq client with timeout**
-    - [ ] OpenAI-compatible client, 15 s timeout, key from a Docker secret
-    - [ ] Unit test with a mocked response
-  - [ ] **T4.2.2 Bounded retries and fallback**
-    - [ ] tenacity: 3 attempts, exponential backoff on 429 and 5xx
-    - [ ] Rotate across `GROQ_API_KEYS` on 429, then fall back to `openai/gpt-oss-20b`; graceful 503 with a clear message after the last attempt
-  - [ ] **T4.2.3 Token and cost metrics**
-    - [ ] `llm_tokens_total{direction}`, `llm_cost_usd_total` from a price table; LLM latency histogram
+- [x] **F4.2 LLM client** · M1 · Maaz
+  - [x] **T4.2.1 Groq client with timeout**
+    - [x] OpenAI-compatible client, 15 s timeout, key from a Docker secret
+    - [x] Unit test with a mocked response
+  - [x] **T4.2.2 Bounded retries and fallback**
+    - [x] tenacity: 3 attempts, exponential backoff on 429 and 5xx
+    - [x] Rotate across `GROQ_API_KEYS` on 429, then fall back to `openai/gpt-oss-20b`; graceful 503 with a clear message after the last attempt
+  - [x] **T4.2.3 Token and cost metrics**
+    - [x] `llm_tokens_total{direction}`, `llm_cost_usd_total` from a price table; LLM latency histogram
 
-- [ ] **F4.3 Prompt, citations and abstention** · M1 · Maaz
-  - [ ] **T4.3.1 Prompt template**
-    - [ ] Numbered context blocks with doc, page, section; cite as [n]; answer only from context
-  - [ ] **T4.3.2 Abstention**
-    - [ ] Abstain without calling the LLM when the top score is under a threshold
-    - [ ] Abstain when the LLM returns the agreed "not in documents" marker; `abstained=true`
-  - [ ] **T4.3.3 Response shape and tests**
-    - [ ] `answer`, `sources[]` (doc, page, section, score), `latency_ms`, `request_id`
-    - [ ] Tests with the spacecraft and Bitcoin questions
+- [x] **F4.3 Prompt, citations and abstention** · M1 · Maaz
+  - [x] **T4.3.1 Prompt template**
+    - [x] Numbered context blocks with doc, page, section; cite as [n]; answer only from context
+  - [x] **T4.3.2 Abstention**
+    - [x] Abstain without calling the LLM when the top score is under a threshold
+    - [x] Abstain when the LLM returns the agreed "not in documents" marker; `abstained=true`
+  - [x] **T4.3.3 Response shape and tests**
+    - [x] `answer`, `sources[]` (doc, page, section, score), `latency_ms`, `request_id`
+    - [x] Tests with the spacecraft and Bitcoin questions
 
 - [ ] **F4.4 Reranker** · M3 · Maaz
   - [ ] **T4.4.1 Cross-encoder rerank**

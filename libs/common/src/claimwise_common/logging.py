@@ -7,7 +7,7 @@ from structlog.typing import EventDict, WrappedLogger
 
 # Anchored at the end of the name, so prompt_tokens and cache_key stay visible.
 _SENSITIVE = re.compile(
-    r"(api[-_]?key|(secret|private|access)[-_]?key|token|secret|password|authorization)$",
+    r"(api[-_]?keys?|(secret|private|access)[-_]?key|token|secret|password|authorization)$",
     re.IGNORECASE,
 )
 REDACTED = "[REDACTED]"
