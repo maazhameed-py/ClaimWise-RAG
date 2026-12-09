@@ -10,6 +10,49 @@ servers:
   - url: http://localhost:8080
     description: Traefik gateway (query-api and ingestion-api)
 paths:
+  /documents:
+    get:
+      summary: List indexed documents with page and chunk counts
+      responses:
+        "200":
+          description: Documents, system policies first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [doc_id, policy_type, pages, chunks, system]
+                  properties:
+                    doc_id: {type: string}
+                    policy_type: {type: string}
+                    pages: {type: integer}
+                    chunks: {type: integer}
+                    system: {type: boolean}
+  /suggest:
+    post:
+      summary: Starter questions generated from one document
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doc_id]
+              properties:
+                doc_id: {type: string, maxLength: 128}
+      responses:
+        "200":
+          description: Up to four questions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions]
+                properties:
+                  questions: {type: array, items: {type: string}}
+        "404":
+          description: Unknown document
   /query:
     post:
       summary: Answer a policy question with citations, or abstain
@@ -215,13 +258,18 @@ components:
           type: string
           maxLength: 128
           description: Search only this document
+        doc_ids:
+          type: array
+          maxItems: 3
+          items: {type: string, maxLength: 128}
+          description: Search only these documents (at most 3)
         include_contexts:
           type: boolean
           default: false
           description: Also return every retrieved chunk (used by the evaluation scripts)
     Source:
       type: object
-      required: [ref, doc_id, page, section, score]
+      required: [ref, doc_id, page, section, score, snippet]
       properties:
         ref:
           type: integer
@@ -235,6 +283,9 @@ components:
           nullable: true
         score:
           type: number
+        snippet:
+          type: string
+          description: First characters of the cited chunk
     QueryResponse:
       type: object
       required: [request_id, answer, abstained, sources, latency_ms]

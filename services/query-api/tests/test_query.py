@@ -122,6 +122,7 @@ def test_query_returns_top_k_sources_in_score_order(client: TestClient) -> None:
         "page": 7,
         "section": "Perils covered",
         "score": pytest.approx(1.0),
+        "snippet": "text 1",
     }
     sent = route.calls.last.request
     assert sent.headers["X-Request-ID"] == "rid-1"
@@ -396,3 +397,54 @@ def test_contexts_are_returned_only_when_requested(client: TestClient) -> None:
     full = client.post("/query", json={"question": "flood", "include_contexts": True}).json()
     assert plain["contexts"] is None
     assert full["contexts"] and {"doc_id", "page", "text"} <= full["contexts"][0].keys()
+
+
+@respx.mock
+def test_suggest_returns_questions_for_one_document_and_caches_them(client: TestClient) -> None:
+    route = respx.post(LLM_URL).mock(
+        return_value=llm_ok(
+            "1. Is fire covered?\n2) What is excluded?\nnot a question\n- Who pays?"
+        )
+    )
+    first = client.post("/suggest", json={"doc_id": "home-fire"})
+    assert first.status_code == 200
+    assert first.json()["questions"] == ["Is fire covered?", "What is excluded?", "Who pays?"]
+    assert b"text 2" in route.calls.last.request.content
+    assert b"text 1" not in route.calls.last.request.content
+    assert client.post("/suggest", json={"doc_id": "home-fire"}).json() == first.json()
+    assert route.call_count == 1
+
+
+def test_suggest_unknown_document_is_404(client: TestClient) -> None:
+    assert client.post("/suggest", json={"doc_id": "nope"}).status_code == 404
+
+
+def test_suggest_rejects_an_oversized_doc_id(client: TestClient) -> None:
+    assert client.post("/suggest", json={"doc_id": "x" * 129}).status_code == 422
+
+
+def test_documents_lists_each_indexed_document_with_counts(client: TestClient) -> None:
+    resp = client.get("/documents")
+    assert resp.status_code == 200
+    by_id = {d["doc_id"]: d for d in resp.json()}
+    assert set(by_id) == {"motor-private-car", "home-fire", "travel-medical"}
+    assert by_id["motor-private-car"] == {
+        "doc_id": "motor-private-car",
+        "policy_type": "other",
+        "pages": 7,
+        "chunks": 1,
+        "system": False,
+    }
+
+
+@respx.mock
+def test_query_searches_only_the_selected_documents(client: TestClient) -> None:
+    respx.post("http://embedder/embed").mock(return_value=embed_ok())
+    respx.post(LLM_URL).mock(return_value=llm_ok("Covered [1]."))
+    resp = client.post("/query", json={"question": "q", "doc_ids": ["home-fire", "travel-medical"]})
+    assert {s["doc_id"] for s in resp.json()["sources"]} <= {"home-fire", "travel-medical"}
+
+
+def test_query_rejects_more_than_three_documents(client: TestClient) -> None:
+    resp = client.post("/query", json={"question": "q", "doc_ids": ["a", "b", "c", "d"]})
+    assert resp.status_code == 422

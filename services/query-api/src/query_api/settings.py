@@ -19,6 +19,13 @@ class Settings(ServiceSettings):
     embedder_timeout_s: float = 2.0  # per attempt
     embedder_budget_s: float = 5.0  # all attempts together
     documents_dir: Path = Path("/documents")  # PDFs kept by the ingestion worker
+    system_doc_ids: list[str] = [  # the instructor-approved policies; anything else is an upload
+        "Motor-Insurance-Policy-Wording",
+        "Home-Insurance-Policy-Wording",
+        "Domestic-Air-Travel-Policy-Wording",
+        "Policy-Wording-ScheduleEx.-Countries",
+        "Personal-Accident-Insurance-Policy-Wording",
+    ]
     top_k: int = 5
     per_type_k: int = 3
     abstain_score_threshold: float = 0.30

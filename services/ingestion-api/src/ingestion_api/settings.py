@@ -7,4 +7,4 @@ class Settings(ServiceSettings):
     service_name: str = "ingestion-api"
     redis_url: str = "redis://redis:6379/0"
     uploads_dir: Path = Path("/uploads")  # shared volume, read by the workers
-    max_upload_mb: int = 50
+    max_upload_mb: int = 20
