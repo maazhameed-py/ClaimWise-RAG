@@ -20,7 +20,11 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
+  .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+  .layout .card { margin-top: 0; }
+  .side { display: flex; flex-direction: column; gap: 16px; }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
   h1 { font-size: 1.5rem; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0 0 24px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
@@ -32,7 +36,6 @@
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
     margin-top: 10px; flex-wrap: wrap; }
   .count { color: var(--muted); font-size: .85rem; }
-  .actions { display: flex; gap: 8px; align-items: center; }
   button.plus { width: 2.4em; height: 2.4em; font-size: 1.2rem; line-height: 1; color: var(--text);
     background: var(--chip); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
   .scope { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: .9rem; color: var(--muted); }
@@ -65,6 +68,15 @@
   .src-title { font-weight: 600; }
   .meta { color: var(--muted); font-size: .8rem; margin-top: 12px; word-break: break-all; }
   li:target .n { outline: 2px solid var(--accent); }
+  .passwrap { flex: 1; min-width: 0; display: flex; gap: 4px; }
+  .passwrap input { flex: 1; min-width: 0; }
+  button.link { background: none; border: 0; color: var(--accent); font: inherit; font-size: .85rem;
+    cursor: pointer; text-decoration: underline; padding: 0 4px; }
+  .mine { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px;
+    font-size: .85rem; color: var(--muted); }
+  .history .q { font-weight: 600; }
+  .history details { border-top: 1px solid var(--line); padding: 8px 0; }
+  .history details:first-of-type { border-top: 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -72,40 +84,63 @@
 <main>
   <h1>ClaimWise</h1>
   <p class="sub">Ask a question about the insurance policy documents. Answers come only from the
-    documents, with citations you can open. Use <strong>+</strong> to add any PDF you want to ask about.</p>
+    documents, with citations you can open.</p>
 
-  <form id="form" class="card">
-    <label for="q">Your question</label>
-    <textarea id="q" maxlength="1000" required
-      placeholder="e.g. Is flood damage covered under my motor policy?"></textarea>
-    <div class="row">
-      <span class="count" id="count">0 / 1000</span>
-      <span class="actions">
-        <button class="plus" id="plus" type="button" aria-label="Add a PDF document" title="Add a PDF document">+</button>
-        <button class="ask" id="ask" type="submit">Ask</button>
-      </span>
-    </div>
-    <div class="scope" id="scope" hidden>
-      <span id="scope-name"></span>
-      <button class="plus" id="scope-clear" type="button" aria-label="Ask about all documents again">&times;</button>
-    </div>
-    <input id="file" type="file" accept="application/pdf" hidden>
-    <div class="uploadbox" id="uploadbox" hidden>
-      <div id="picked" class="count"></div>
-      <div class="row" id="creds">
-        <input id="user" type="text" value="admin" autocomplete="username" aria-label="Upload user">
-        <input id="pass" type="password" autocomplete="current-password"
-          placeholder="Upload password" aria-label="Upload password">
-        <button class="ask" id="send" type="button">Upload</button>
-        <button class="plus" id="cancel" type="button" aria-label="Cancel upload">&times;</button>
+  <div class="layout">
+    <aside class="side" aria-label="Documents and history">
+      <div class="card">
+        <h2>Documents</h2>
+        <p class="count" style="margin:0 0 8px">Ask about all five policy documents, or add any PDF of your own.</p>
+        <button class="ask" id="plus" type="button" style="width:100%">+ Add a PDF</button>
+        <input id="file" type="file" accept="application/pdf" hidden>
+        <div class="scope" id="scope" hidden>
+          <span id="scope-name"></span>
+          <button class="plus" id="scope-clear" type="button" aria-label="Ask about all documents again">&times;</button>
+        </div>
+        <div class="mine" id="mine" hidden></div>
+        <div class="uploadbox" id="uploadbox" hidden>
+          <div class="count">PDF files only.</div>
+          <div id="picked" class="count"></div>
+          <div class="row" id="creds">
+            <input id="user" type="text" value="admin" autocomplete="username" aria-label="Upload user">
+            <span class="passwrap">
+              <input id="pass" type="password" autocomplete="current-password"
+                placeholder="Upload password" aria-label="Upload password">
+              <button class="link" id="eye" type="button" aria-pressed="false">Show</button>
+            </span>
+            <button class="ask" id="send" type="button">Upload</button>
+            <button class="plus" id="cancel" type="button" aria-label="Cancel upload">&times;</button>
+          </div>
+          <div class="count" id="upload-status" role="status"></div>
+        </div>
       </div>
-      <div class="count" id="upload-status" role="status"></div>
-    </div>
-    <div class="examples" id="examples" aria-label="Example questions"></div>
-  </form>
+      <div class="card history" id="history" hidden>
+        <div class="row" style="margin-top:0">
+          <h2>Earlier questions</h2>
+          <button class="link" id="new-chat" type="button">New chat</button>
+        </div>
+        <div id="history-list"></div>
+      </div>
+    </aside>
 
-  <div id="out" aria-live="polite"></div>
+    <section aria-label="Chat">
+      <form id="form" class="card">
+        <label for="q">Your question</label>
+        <textarea id="q" maxlength="1000" required
+          placeholder="e.g. Is flood damage covered under my motor policy?"></textarea>
+        <div class="row">
+          <span class="count" id="count">0 / 1000</span>
+          <button class="ask" id="ask" type="submit">Ask</button>
+        </div>
+        <div class="examples" id="examples" aria-label="Example questions"></div>
+      </form>
+      <div id="out" aria-live="polite"></div>
+    </section>
 
+    <aside aria-label="Sources">
+      <div id="sources"></div>
+    </aside>
+  </div>
 </main>
 
 <script>
@@ -165,8 +200,52 @@ function renderSources(sources) {
   }
   return el("div", { class: "card" }, el("h2", {}, "Sources"), list);
 }
+const sourcesPanel = document.getElementById("sources");
+function showSources(node) { sourcesPanel.replaceChildren(...(node ? [node] : [])); }
 
 function show(...nodes) { out.replaceChildren(...nodes); }
+
+const HISTORY_KEY = "claimwise-history";
+const UPLOADS_KEY = "claimwise-uploads";
+const HISTORY_MAX = 20;
+function load(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; }
+}
+function renderHistory() {
+  const items = load(HISTORY_KEY);
+  document.getElementById("history").hidden = items.length === 0;
+  document.getElementById("history-list").replaceChildren(...items.map((it) =>
+    el("details", {}, el("summary", { class: "q" }, it.question),
+      el("p", { class: "answer" }, it.answer))));
+}
+function remember(question, answer) {
+  const items = [{ question, answer }, ...load(HISTORY_KEY)].slice(0, HISTORY_MAX);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+  renderHistory();
+}
+document.getElementById("new-chat").addEventListener("click", () => {
+  localStorage.removeItem(HISTORY_KEY);
+  renderHistory();
+  show();
+  showSources(null);
+  setScope(null);
+});
+function renderUploads() {
+  const items = load(UPLOADS_KEY);
+  const box = document.getElementById("mine");
+  box.hidden = items.length === 0;
+  box.replaceChildren(...(items.length ? [document.createTextNode("Your uploads:")] : []),
+    ...items.map((it) => {
+      const chip = el("button", { class: "chip", type: "button", title: "Ask only about this document" }, it.name);
+      chip.addEventListener("click", () => setScope(it.doc_id));
+      return chip;
+    }));
+}
+function rememberUpload(docId, name) {
+  const items = load(UPLOADS_KEY).filter((it) => it.doc_id !== docId);
+  localStorage.setItem(UPLOADS_KEY, JSON.stringify([{ doc_id: docId, name }, ...items]));
+  renderUploads();
+}
 
 function showError(message, requestId) {
   show(el("div", { class: "card error", role: "alert" }, el("strong", {}, "Something went wrong. "),
@@ -179,6 +258,7 @@ async function submit(question) {
   controller = new AbortController();
   ask.disabled = true;
   ask.textContent = "Thinking…";
+  showSources(null);
   show(el("div", { class: "card" }, "Searching the policy documents…"));
   try {
     const resp = await fetch("/query", {
@@ -197,6 +277,8 @@ async function submit(question) {
     }
     const meta = el("div", { class: "meta" },
       body.latency_ms + " ms · model " + body.config.model + " · request " + body.request_id);
+    remember(question, body.answer);
+    showSources(null);
     if (body.abstained) {
       show(el("div", { class: "card abstain" }, el("h2", {}, "Not found in the policies"),
         el("p", { class: "answer" }, body.answer),
@@ -204,8 +286,8 @@ async function submit(question) {
         meta));
     } else {
       const refs = new Set(body.sources.map((s) => s.ref));
-      show(el("div", { class: "card" }, el("h2", {}, "Answer"), renderAnswer(body.answer, refs), meta),
-        renderSources(body.sources));
+      show(el("div", { class: "card" }, el("h2", {}, "Answer"), renderAnswer(body.answer, refs), meta));
+      showSources(renderSources(body.sources));
     }
   } catch (e) {
     if (e.name !== "AbortError") showError("Could not reach the server. Check your connection and try again.");
@@ -255,7 +337,7 @@ async function startUpload() {
     const job = await uploadPdf(file, login);
     sessionStorage.setItem(SAVED, login);
     creds.hidden = true;
-    if (job.doc_id) setScope(job.doc_id);
+    if (job.doc_id) { setScope(job.doc_id); rememberUpload(job.doc_id, file.name); }
     uploadStatus.textContent = job.status === "duplicate_skipped"
       ? file.name + " was already indexed." : file.name + ": " + job.chunks + " chunks indexed. You can ask about it now.";
   } catch (e) {
@@ -280,12 +362,25 @@ fileInput.addEventListener("change", () => {
   const file = fileInput.files[0];
   if (!file) return;
   box.hidden = false;
+  if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== "application/pdf")) {
+    creds.hidden = true;
+    document.getElementById("picked").textContent = "";
+    uploadStatus.textContent = "Only PDF files can be added. Please choose a .pdf file.";
+    fileInput.value = "";
+    return;
+  }
   document.getElementById("picked").textContent = "Selected: " + file.name;
   uploadStatus.textContent = "";
   if (sessionStorage.getItem(SAVED)) { creds.hidden = true; startUpload(); }
   else { creds.hidden = false; passInput.focus(); }
 });
 send.addEventListener("click", startUpload);
+document.getElementById("eye").addEventListener("click", (ev) => {
+  const show = passInput.type === "password";
+  passInput.type = show ? "text" : "password";
+  ev.target.textContent = show ? "Hide" : "Show";
+  ev.target.setAttribute("aria-pressed", String(show));
+});
 passInput.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); startUpload(); } });
 document.getElementById("cancel").addEventListener("click", () => { fileInput.value = ""; box.hidden = true; });
 
@@ -298,6 +393,8 @@ q.addEventListener("keydown", (ev) => {
   if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); form.requestSubmit(); }
 });
 q.addEventListener("input", () => { count.textContent = q.value.length + " / " + MAX; });
+renderHistory();
+renderUploads();
 for (const text of EXAMPLES) {
   const chip = el("button", { class: "chip", type: "button" }, text);
   chip.addEventListener("click", () => { q.value = text; q.dispatchEvent(new Event("input")); q.focus(); });
