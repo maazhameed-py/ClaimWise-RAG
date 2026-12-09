@@ -211,6 +211,14 @@ components:
           minLength: 1
           maxLength: 1000
           example: Does motor insurance cover flood damage?
+        doc_id:
+          type: string
+          maxLength: 128
+          description: Search only this document
+        include_contexts:
+          type: boolean
+          default: false
+          description: Also return every retrieved chunk (used by the evaluation scripts)
     Source:
       type: object
       required: [ref, doc_id, page, section, score]
@@ -244,6 +252,20 @@ components:
             $ref: "#/components/schemas/Source"
         latency_ms:
           type: integer
+        contexts:
+          type: array
+          nullable: true
+          description: Every retrieved chunk; present only when include_contexts is true
+          items:
+            type: object
+            required: [doc_id, page, text]
+            properties:
+              doc_id:
+                type: string
+              page:
+                type: integer
+              text:
+                type: string
         config:
           type: object
           properties:

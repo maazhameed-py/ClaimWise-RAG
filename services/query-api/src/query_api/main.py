@@ -43,6 +43,15 @@ class QueryRequest(BaseModel):
     doc_id: str | None = Field(
         default=None, max_length=128, description="Search only this document"
     )
+    include_contexts: bool = Field(
+        default=False, description="Also return every retrieved chunk (used by evaluation)"
+    )
+
+
+class Context(BaseModel):
+    doc_id: str
+    page: int
+    text: str
 
 
 class Source(BaseModel):
@@ -60,6 +69,7 @@ class QueryResponse(BaseModel):
     sources: list[Source]
     latency_ms: int
     config: dict[str, str | int]
+    contexts: list[Context] | None = None
 
 
 DEMO_PAGE = files("query_api").joinpath("static/index.html").read_text(encoding="utf-8")
@@ -255,6 +265,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             sources=sources,
             latency_ms=round((time.perf_counter() - start) * 1000),
             config={"top_k": settings.top_k, "model": model},
+            contexts=[Context(doc_id=c.doc_id, page=c.page, text=c.text) for c in chunks]
+            if body.include_contexts
+            else None,
         )
 
     return app

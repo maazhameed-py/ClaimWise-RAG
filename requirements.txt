@@ -32,3 +32,4 @@ pre-commit>=4.0
 -e services/ingestion-api
 -e services/ingestion-worker
 -e services/query-api
+-e services/llm-mock
