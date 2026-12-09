@@ -10,6 +10,7 @@ import httpx
 from claimwise_common import AppError, get_logger, install, request_id, timed_stage
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
+from prometheus_client import Counter
 from pydantic import BaseModel, ConfigDict, Field
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
@@ -18,6 +19,8 @@ from query_api.answer import ABSTAIN_ANSWER, NOT_FOUND, build_messages, resolve_
 from query_api.llm import LLMError, complete
 from query_api.retrieval import Chunk, RetryableStatus, embed_query, search
 from query_api.settings import Settings
+
+QUERIES = Counter("rag_queries_total", "Queries by outcome (answered or abstained)", ["outcome"])
 
 
 class QueryRequest(BaseModel):
@@ -209,6 +212,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         get_logger().info("retrieved", doc_ids=[c.doc_id for c in chunks], hits=len(chunks))
         result, model = await generate(question, chunks, llm_http, llm_keys, settings)
         answer, sources = result or (ABSTAIN_ANSWER, [])
+        QUERIES.labels("answered" if result else "abstained").inc()
         return QueryResponse(
             request_id=request_id(),
             answer=answer,

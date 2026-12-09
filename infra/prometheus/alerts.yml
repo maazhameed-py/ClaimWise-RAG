@@ -1,0 +1,76 @@
+groups:
+  - name: claimwise
+    rules:
+      - alert: HighP95Latency
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service="query-api", path="/query"}[1m]))) > 5
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "P95 /query latency above 5 s"
+          description: "P95 is {{ $value | humanizeDuration }} over the last minute."
+
+      - alert: HighErrorRate
+        expr: |
+          100 * sum(rate(http_errors_total{service="query-api", path="/query"}[1m]))
+            / sum(rate(http_requests_total{service="query-api", path="/query"}[1m])) > 5
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "More than 5% of /query requests fail"
+          description: "Error rate is {{ $value | printf \"%.1f\" }}%."
+
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+          description: "Prometheus cannot scrape it."
+
+      - alert: NoHealthyInstanceQueryApi
+        expr: absent(up{job="query-api"} == 1)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "No healthy query-api instance"
+          description: "Every query-api target is down or gone (a stopped replica leaves DNS, so up==0 alone cannot see it)."
+
+      - alert: NoHealthyInstanceEmbedder
+        expr: absent(up{job="embedder"} == 1)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "No healthy embedder instance"
+          description: "Every embedder target is down or gone (a stopped replica leaves DNS, so up==0 alone cannot see it)."
+
+      - alert: NoHealthyInstanceIngestionApi
+        expr: absent(up{job="ingestion-api"} == 1)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "No healthy ingestion-api instance"
+          description: "Every ingestion-api target is down or gone (a stopped replica leaves DNS, so up==0 alone cannot see it)."
+
+      - alert: NoHealthyInstanceIngestionWorker
+        expr: absent(up{job="ingestion-worker"} == 1)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "No healthy ingestion-worker instance"
+          description: "Every ingestion-worker target is down or gone (a stopped replica leaves DNS, so up==0 alone cannot see it)."
+
+      - alert: NoHealthyInstanceQdrant
+        expr: absent(up{job="qdrant"} == 1)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "No healthy qdrant instance"
+          description: "Every qdrant target is down or gone (a stopped replica leaves DNS, so up==0 alone cannot see it)."
+
+      - alert: NoHealthyInstanceRedis
+        expr: absent(up{job="redis"} == 1)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "No healthy redis instance"
+          description: "Every redis target is down or gone (a stopped replica leaves DNS, so up==0 alone cannot see it)."

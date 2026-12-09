@@ -224,6 +224,7 @@ def test_answer_returns_only_cited_sources_and_records_usage(client: TestClient)
     metrics = client.get("/metrics").text
     for name in ("llm_tokens_total", "llm_cost_usd_total", "retrieval_top_score", 'stage="llm"'):
         assert name in metrics
+    assert 'rag_queries_total{outcome="answered"}' in metrics
 
 
 @pytest.mark.parametrize(
@@ -235,6 +236,7 @@ def test_unanswerable_questions_abstain(client: TestClient, question: str, reply
     respx.post(LLM_URL).mock(return_value=llm_ok(reply))
     body = ask(client, question).json()
     assert (body["abstained"], body["answer"], body["sources"]) == (True, ABSTAIN_ANSWER, [])
+    assert 'rag_queries_total{outcome="abstained"}' in client.get("/metrics").text
 
 
 @respx.mock

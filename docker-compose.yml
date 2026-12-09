@@ -76,6 +76,8 @@ services:
           cpus: "1.0"
           memory: 1g
 
+  # Healthchecks use /health/live: if a dependency fails, replicas stay in the gateway and answer
+  # with a clear 503 error, instead of every replica being dropped and callers getting a 404.
   query-api:
     <<: *defaults
     image: claimwise/query-api:local
@@ -100,7 +102,7 @@ services:
       embedder:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -132,7 +134,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health/ready', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health/live', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -172,6 +174,96 @@ services:
         limits:
           cpus: "1.0"
           memory: 1g
+
+  prometheus:
+    <<: *defaults
+    image: prom/prometheus:${PROMETHEUS_VERSION:-v2.55.1}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./infra/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512m
+
+  grafana:
+    <<: *defaults
+    image: grafana/grafana:${GRAFANA_VERSION:-11.4.0}
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD, see .env.example}
+      GF_AUTH_ANONYMOUS_ENABLED: "true" # read-only dashboards for the demo
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.grafana.rule: "PathPrefix(`/grafana`)"
+      traefik.http.routers.grafana.entrypoints: web
+      traefik.http.services.grafana.loadbalancer.server.port: "3000"
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384m
+
+  # Per-container CPU and memory for the infrastructure dashboard.
+  cadvisor:
+    <<: *defaults
+    image: gcr.io/cadvisor/cadvisor:${CADVISOR_VERSION:-v0.52.1}
+    command: ["--docker_only=true", "--housekeeping_interval=5s"]
+    privileged: true
+    devices: ["/dev/kmsg"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256m
+
+  redis-exporter:
+    <<: *defaults
+    image: oliver006/redis_exporter:${REDIS_EXPORTER_VERSION:-v1.66.0}
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.2"
+          memory: 64m
 
   # Single public entry point. Discovers every replica of a labelled service through the Docker
   # socket (read-only) and round-robins across the healthy ones.
@@ -230,3 +322,5 @@ volumes:
   qdrant_data:
   redis_data:
   uploads:
+  prometheus_data:
+  grafana_data:
