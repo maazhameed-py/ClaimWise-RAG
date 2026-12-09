@@ -1,5 +1,6 @@
 """Queue consumer. Run: python -m ingestion_worker.worker (one process per replica)."""
 
+import shutil
 import signal
 import threading
 import time
@@ -22,6 +23,15 @@ from ingestion_worker.settings import Settings
 
 MAX_ERROR_CHARS = 300
 RETRY_PAUSE_S = 2.0
+
+
+def keep_copy(path: Path, doc_id: str, documents_dir: Path) -> None:
+    """Keep the PDF so citations can open it; a failure here must not fail an indexed job."""
+    try:
+        documents_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, documents_dir / f"{doc_id}.pdf")
+    except OSError as exc:
+        get_logger().warning("document_copy_failed", doc_id=doc_id, error=repr(exc))
 
 
 def handle_job(job_id: str, jobs: JobStore, ix: Indexer) -> None:
@@ -51,6 +61,7 @@ def handle_job(job_id: str, jobs: JobStore, ix: Indexer) -> None:
     else:
         DOCUMENTS.labels("indexed" if outcome.status == "done" else outcome.status).inc()
         CHUNKS.inc(outcome.chunks)
+        keep_copy(path, doc_id, ix.settings.documents_dir)
         jobs.update(job_id, status=outcome.status, chunks=outcome.chunks)
         log.info(
             "duplicate_skipped" if outcome.status == "duplicate_skipped" else "job_done",

@@ -18,6 +18,7 @@ class Settings(ServiceSettings):
     embedder_url: str = "http://embedder:8001"
     embedder_timeout_s: float = 2.0  # per attempt
     embedder_budget_s: float = 5.0  # all attempts together
+    documents_dir: Path = Path("/documents")  # PDFs kept by the ingestion worker
     top_k: int = 5
     per_type_k: int = 3
     abstain_score_threshold: float = 0.30

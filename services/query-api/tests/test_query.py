@@ -1,6 +1,7 @@
 import asyncio
 import itertools
 import json
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import httpx
@@ -364,3 +365,24 @@ def test_real_questions_are_not_treated_as_greetings(client: TestClient, text: s
     from query_api.main import GREETING
 
     assert GREETING.fullmatch(text.strip(" !.?")) is None
+
+
+def test_documents_are_served_and_unknown_or_escaping_ids_are_404(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "Motor-Policy.pdf").write_bytes(b"%PDF-1.4 test")
+    (tmp_path.parent / "secret.pdf").write_bytes(b"%PDF-1.4 secret")
+    client = TestClient(create_app(settings(documents_dir=tmp_path)))
+    ok = client.get("/documents/Motor-Policy")
+    assert ok.status_code == 200 and ok.headers["content-type"] == "application/pdf"
+    for bad in ("Missing", "..%2Fsecret", "%2e%2e/secret"):
+        assert client.get(f"/documents/{bad}").status_code == 404
+
+
+@respx.mock
+def test_doc_id_limits_the_search_to_that_document(client: TestClient) -> None:
+    respx.post("http://embedder/embed").mock(return_value=embed_ok())
+    respx.post(LLM_URL).mock(return_value=llm_ok())
+    everything = client.post("/query", json={"question": "flood"}).json()
+    one = client.post("/query", json={"question": "flood", "doc_id": "no-such-doc"}).json()
+    assert everything["sources"] and one["abstained"] and one["sources"] == []

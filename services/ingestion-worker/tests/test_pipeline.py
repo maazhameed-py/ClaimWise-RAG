@@ -80,7 +80,9 @@ def embedder_server() -> FakeEmbedderServer:
 
 @pytest.fixture
 def ix(tmp_path: Path, embedder_server: FakeEmbedderServer) -> Indexer:
-    settings = Settings(ocr_enabled=False, uploads_dir=tmp_path, chunk_size=40)
+    settings = Settings(
+        ocr_enabled=False, uploads_dir=tmp_path, documents_dir=tmp_path / "docs", chunk_size=40
+    )
     qdrant = QdrantClient(":memory:")
     ensure_collection(qdrant, settings.qdrant_collection, DIM)
     http = httpx.Client(base_url="http://embedder", transport=httpx.MockTransport(embedder_server))
@@ -316,3 +318,15 @@ def test_loop_survives_redis_errors_and_keeps_working(
 
     rec = jobs.get("j1")
     assert calls["n"] == 3 and rec is not None and rec["status"] == "done"
+
+
+def test_indexed_pdf_is_kept_for_citations_and_failed_one_is_not(
+    tmp_path: Path, ix: Indexer, jobs: JobStore
+) -> None:
+    body = pdf_bytes(tmp_path, "src.pdf")
+    submit(jobs, ix, "ok", body, doc_id="Good-Doc")
+    submit(jobs, ix, "bad", b"not a pdf", doc_id="Bad-Doc")
+    for _ in range(2):
+        handle_job(str(jobs.pop(1)), jobs, ix)
+    assert (ix.settings.documents_dir / "Good-Doc.pdf").read_bytes() == body
+    assert not (ix.settings.documents_dir / "Bad-Doc.pdf").exists()
