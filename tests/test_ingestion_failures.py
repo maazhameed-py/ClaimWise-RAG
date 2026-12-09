@@ -1,6 +1,7 @@
 """Data failure tests (T9.3.2) against a running stack: docker compose up -d --build.
 
-Run: pytest tests/test_ingestion_failures.py -m e2e   (INGEST_API_URL, default 127.0.0.1:8003)
+Run: INGEST_AUTH=user:password pytest tests/test_ingestion_failures.py -m e2e
+(INGEST_API_URL is the gateway, default http://127.0.0.1:8080)
 """
 
 import os
@@ -14,13 +15,14 @@ import pytest
 
 pytestmark = pytest.mark.e2e
 
-API = os.environ.get("INGEST_API_URL", "http://127.0.0.1:8003")
+API = os.environ.get("INGEST_API_URL", "http://127.0.0.1:8080")
+USER, _, PASSWORD = os.environ.get("INGEST_AUTH", "").partition(":")
 FINAL = {"done", "duplicate_skipped", "failed"}
 
 
 @pytest.fixture
 def client() -> Iterator[httpx.Client]:
-    with httpx.Client(base_url=API, timeout=30) as c:
+    with httpx.Client(base_url=API, timeout=30, auth=(USER, PASSWORD) if USER else None) as c:
         yield c
 
 
