@@ -17,7 +17,7 @@ scrape_configs:
   - job_name: ingestion-worker
     dns_sd_configs: [{names: [ingestion-worker], type: A, port: 8002, refresh_interval: 5s}]
   - job_name: qdrant
-    static_configs: [{targets: ["qdrant:6333"]}]
+    static_configs: [{targets: ["qdrant-1:6333", "qdrant-2:6333", "qdrant-3:6333"]}]
   - job_name: traefik
     static_configs: [{targets: ["gateway:8082"]}]
   - job_name: redis
