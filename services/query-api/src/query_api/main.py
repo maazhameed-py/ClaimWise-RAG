@@ -1,4 +1,5 @@
 import asyncio
+import collections
 import itertools
 import re
 import time
@@ -13,7 +14,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from prometheus_client import Counter
 from pydantic import BaseModel, ConfigDict, Field
-from qdrant_client import AsyncQdrantClient
+from qdrant_client import AsyncQdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from query_api.answer import ABSTAIN_ANSWER, NOT_FOUND, build_messages, resolve_citations
@@ -31,9 +32,26 @@ GREETING_REPLY = (
     "for example what is covered, what is excluded, or how to make a claim."
 )
 
+SUGGEST_PROMPT = (
+    "Write 4 short questions that a policyholder could ask about the document excerpt below and "
+    "that the excerpt answers directly. One question per line, no numbering, no extra text."
+)
+MAX_DOCS = 3
+SNIPPET_CHARS = 240
+SUGGEST_CHUNKS = 10
+SUGGEST_MAX_CHARS = 5000
+
 QUERIES = Counter(
     "rag_queries_total", "Queries by outcome (answered, abstained or greeting)", ["outcome"]
 )
+
+
+class SuggestRequest(BaseModel):
+    doc_id: str = Field(min_length=1, max_length=128)
+
+
+class SuggestResponse(BaseModel):
+    questions: list[str]
 
 
 class QueryRequest(BaseModel):
@@ -42,6 +60,9 @@ class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     doc_id: str | None = Field(
         default=None, max_length=128, description="Search only this document"
+    )
+    doc_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        default_factory=list, max_length=MAX_DOCS, description="Search only these documents"
     )
     include_contexts: bool = Field(
         default=False, description="Also return every retrieved chunk (used by evaluation)"
@@ -60,6 +81,15 @@ class Source(BaseModel):
     page: int
     section: str | None
     score: float
+    snippet: str
+
+
+class DocumentInfo(BaseModel):
+    doc_id: str
+    policy_type: str
+    pages: int
+    chunks: int
+    system: bool
 
 
 class QueryResponse(BaseModel):
@@ -151,7 +181,14 @@ async def generate(
     if not refs:
         get_logger().warning("abstained", reason="no_citation")
         return None, model
-    sources = [Source(ref=n, **chunks[n - 1].model_dump(exclude={"text"})) for n in refs]
+    sources = [
+        Source(
+            ref=n,
+            snippet=" ".join(chunks[n - 1].text.split())[:SNIPPET_CHARS],
+            **chunks[n - 1].model_dump(exclude={"text"}),
+        )
+        for n in refs
+    ]
     return (answer, sources), model
 
 
@@ -183,6 +220,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def demo_page() -> HTMLResponse:
         return HTMLResponse(DEMO_PAGE)
 
+    @app.get("/documents", response_model=list[DocumentInfo])
+    async def list_documents(settings: SettingsDep, qdrant: QdrantDep) -> list[DocumentInfo]:
+        """Every indexed document with its page and chunk counts."""
+        chunks: collections.Counter[str] = collections.Counter()
+        pages: dict[str, int] = {}
+        types: dict[str, str] = {}
+        offset = None
+        try:
+            while True:
+                points, offset = await qdrant.scroll(
+                    settings.qdrant_collection,
+                    limit=256,
+                    offset=offset,
+                    with_payload=["doc_id", "page", "policy_type"],
+                )
+                for point in points:
+                    payload = point.payload or {}
+                    doc_id = str(payload["doc_id"])
+                    chunks[doc_id] += 1
+                    pages[doc_id] = max(pages.get(doc_id, 0), int(payload["page"]))
+                    types[doc_id] = str(payload.get("policy_type", "other"))
+                if offset is None:
+                    break
+        except (ResponseHandlingException, UnexpectedResponse) as exc:
+            raise AppError("vector_db_unavailable", "Vector database unavailable", 503) from exc
+        docs = [
+            DocumentInfo(
+                doc_id=d,
+                policy_type=types[d],
+                pages=pages[d],
+                chunks=n,
+                system=d in settings.system_doc_ids,
+            )
+            for d, n in chunks.items()
+        ]
+        return sorted(docs, key=lambda d: (not d.system, d.doc_id))
+
     @app.get("/documents/{doc_id}", include_in_schema=False)
     def document(doc_id: str, settings: SettingsDep) -> FileResponse:
         root = settings.documents_dir.resolve()
@@ -212,6 +286,51 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {"status": "ok" if ok else "unavailable", "checks": checks},
             status_code=200 if ok else 503,
         )
+
+    suggestions: dict[str, list[str]] = {}
+
+    @app.post("/suggest", response_model=SuggestResponse)
+    async def suggest(
+        body: SuggestRequest,
+        settings: SettingsDep,
+        qdrant: QdrantDep,
+        llm_http: LlmHttpDep,
+        llm_keys: LlmKeysDep,
+    ) -> SuggestResponse:
+        """Starter questions generated from the opening chunks of one document, cached per doc."""
+        if body.doc_id in suggestions:
+            return SuggestResponse(questions=suggestions[body.doc_id])
+        try:
+            points, _ = await qdrant.scroll(
+                settings.qdrant_collection,
+                scroll_filter=models.Filter(
+                    must=[
+                        models.FieldCondition(
+                            key="doc_id", match=models.MatchValue(value=body.doc_id)
+                        )
+                    ]
+                ),
+                limit=SUGGEST_CHUNKS * 5,
+                with_payload=True,
+            )
+        except (ResponseHandlingException, UnexpectedResponse) as exc:
+            raise AppError("vector_db_unavailable", "Vector database unavailable", 503) from exc
+        points.sort(key=lambda p: (p.payload or {}).get("chunk_index", 0))
+        excerpt = "\n\n".join(
+            str((p.payload or {}).get("text", "")) for p in points[:SUGGEST_CHUNKS]
+        )
+        if not excerpt.strip():
+            raise AppError("not_found", "Document not found", 404)
+        messages = [
+            {"role": "system", "content": SUGGEST_PROMPT},
+            {"role": "user", "content": excerpt[:SUGGEST_MAX_CHARS]},
+        ]
+        raw, _ = await ask_llm(messages, llm_http, llm_keys, settings)
+        lines = (line.strip(" -*\t0123456789.)") for line in raw.splitlines())
+        questions = [line for line in lines if line.endswith("?")][:4]
+        if questions:
+            suggestions[body.doc_id] = questions
+        return SuggestResponse(questions=questions)
 
     @app.post("/query", response_model=QueryResponse)
     async def query(
@@ -249,7 +368,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     question,
                     settings.top_k,
                     settings.per_type_k,
-                    body.doc_id,
+                    body.doc_ids or ([body.doc_id] if body.doc_id else None),
                 )
         except (ResponseHandlingException, UnexpectedResponse) as exc:
             raise AppError("vector_db_unavailable", "Vector database unavailable", 503) from exc

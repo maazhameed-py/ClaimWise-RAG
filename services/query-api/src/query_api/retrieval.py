@@ -97,22 +97,22 @@ async def search(
     question: str,
     top_k: int,
     per_type_k: int,
-    doc_id: str | None = None,
+    doc_ids: list[str] | None = None,
 ) -> list[Chunk]:
     """Best chunks first; a question naming several policy types gets chunks from each.
 
-    With doc_id, only that document is searched.
+    With doc_ids, only those documents are searched.
     """
-    types = detect_policy_types(question) if doc_id is None else []
+    types = detect_policy_types(question) if not doc_ids else []
     points: list[models.ScoredPoint] = []
     if len(types) > 1:
         points = await _search_per_type(qdrant, collection, vector, types, per_type_k)
     if not points:
-        only_doc = (
+        only_docs = (
             models.Filter(
-                must=[models.FieldCondition(key="doc_id", match=models.MatchValue(value=doc_id))]
+                must=[models.FieldCondition(key="doc_id", match=models.MatchAny(any=doc_ids))]
             )
-            if doc_id
+            if doc_ids
             else None
         )
         result = await qdrant.query_points(
@@ -121,7 +121,7 @@ async def search(
             using="dense",
             limit=top_k,
             with_payload=True,
-            query_filter=only_doc,
+            query_filter=only_docs,
         )
         points = result.points
     chunks = []

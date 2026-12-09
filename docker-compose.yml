@@ -168,7 +168,7 @@ services:
       traefik.http.routers.query.entrypoints: web
       traefik.http.services.query.loadbalancer.server.port: "8000"
       # Per-client limit on the only endpoint that spends LLM tokens; raise it for load tests.
-      traefik.http.routers.ask.rule: "Path(`/query`)"
+      traefik.http.routers.ask.rule: "Path(`/query`) || Path(`/suggest`)"
       traefik.http.routers.ask.entrypoints: web
       traefik.http.routers.ask.service: query
       traefik.http.routers.ask.middlewares: ask-limit

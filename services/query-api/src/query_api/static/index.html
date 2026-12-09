@@ -3,176 +3,272 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClaimWise: insurance policy Q&amp;A</title>
+<title>ClaimWise: ask your policy documents</title>
 <style>
   :root {
-    --bg: #f6f7f9; --card: #fff; --text: #1b2330; --muted: #5b6676; --line: #d9dee6;
-    --accent: #1f5fd1; --accent-text: #fff; --warn-bg: #fff6e0; --warn-line: #e0b34a;
-    --err-bg: #fdecec; --err-line: #d65a5a; --chip: #eef2f9;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #11151c; --card: #1a202a; --text: #e8ecf2; --muted: #9aa5b6; --line: #303949;
-      --accent: #6ea0ff; --accent-text: #0b1220; --warn-bg: #2b2411; --warn-line: #8a6d1f;
-      --err-bg: #2d1717; --err-line: #9b3f3f; --chip: #232b38;
-    }
+    --bg: #0d121c; --panel: #101724; --card: #121a28; --card2: #141c2b; --line: #1e2738; --line2: #2a3550;
+    --text: #e6ebf5; --muted: #9aa6bd; --faint: #7f8aa3; --accent: #5b8cff; --accent-text: #0d121c;
+    --link: #8fb4ff; --ok: #7fd1a8; --warn: #ffb86b; --chip: #1b2a4a; --chip-text: #cfe0ff; --sel: #16223a;
+    --sel-line: #3d5a9a; --input: #172033;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
-    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
-  .topbar { display: flex; align-items: center; gap: 12px; padding: 12px 0 20px; }
-  .logo { flex: none; width: 40px; height: 40px; }
-  .brand h1 { font-size: 1.35rem; margin: 0; line-height: 1.1; }
-  .brand .sub { margin: 2px 0 0; font-size: .85rem; }
-  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
-  .layout .stick { position: sticky; top: 16px; }
-  .layout section > * + *, #out > * + * { margin-top: 16px; }
-  .plusrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  button.addpdf { background: var(--chip); color: var(--text); border: 1px solid var(--line);
-    border-radius: 8px; padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer; }
-  .layout .card { margin-top: 0; }
-  .side { display: flex; flex-direction: column; gap: 16px; }
-  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } .layout .stick { position: static; } }
-  h1 { font-size: 1.5rem; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-    padding: 16px; margin-top: 16px; }
-  label { display: block; font-weight: 600; margin-bottom: 8px; }
-  textarea { width: 100%; min-height: 84px; resize: vertical; padding: 10px; font: inherit;
-    color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
-  textarea:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    margin-top: 10px; flex-wrap: wrap; }
-  .count { color: var(--muted); font-size: .85rem; }
-  button.plus { width: 2.4em; height: 2.4em; font-size: 1.2rem; line-height: 1; color: var(--text);
-    background: var(--chip); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
-  .scope { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: .9rem; color: var(--muted); }
-  .scope button.plus { width: 1.8em; height: 1.8em; font-size: 1rem; }
-  .uploadbox { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .uploadbox input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
-    border-radius: 8px; padding: 8px 10px; }
-  .uploadbox .row { gap: 8px; margin-top: 8px; }
-  .uploadbox input[type=password] { flex: 1; min-width: 0; }
-  .uploadbox input[type=text] { width: 6em; }
-  button.ask { background: var(--accent); color: var(--accent-text); border: 0; border-radius: 8px;
-    padding: 10px 22px; font: inherit; font-weight: 600; cursor: pointer; }
-  button.ask:disabled { opacity: .55; cursor: progress; }
-  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .chip { background: var(--chip); color: var(--text); border: 1px solid var(--line);
-    border-radius: 999px; padding: 4px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
-  .answer { white-space: pre-wrap; }
-  .ref { display: inline-block; min-width: 1.5em; padding: 0 5px; margin: 0 1px; text-align: center;
-    background: var(--chip); border: 1px solid var(--line); border-radius: 6px; font-size: .78em;
-    font-weight: 600; color: var(--accent); text-decoration: none; vertical-align: super; line-height: 1.4; }
-  a.src-title { color: var(--accent); font-weight: 600; text-decoration: underline; }
-  .abstain { background: var(--warn-bg); border-color: var(--warn-line); }
-  .error { background: var(--err-bg); border-color: var(--err-line); }
-  h2 { font-size: 1rem; margin: 0 0 8px; }
-  ol.sources { margin: 0; padding: 0; list-style: none; }
-  ol.sources li { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
-  ol.sources li:first-child { border-top: 0; }
-  .n { flex: none; width: 1.8em; height: 1.8em; border-radius: 6px; background: var(--chip);
-    display: grid; place-items: center; font-weight: 600; font-size: .85rem; }
-  .src-title { font-weight: 600; }
-  .meta { color: var(--muted); font-size: .8rem; margin-top: 12px; word-break: break-all; }
-  li:target .n { outline: 2px solid var(--accent); }
-  .passwrap { flex: 1; min-width: 0; display: flex; gap: 4px; }
-  .passwrap input { flex: 1; min-width: 0; }
-  button.link { background: none; border: 0; color: var(--accent); font: inherit; font-size: .85rem;
-    cursor: pointer; text-decoration: underline; padding: 0 4px; }
-  .mine { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px;
-    font-size: .85rem; color: var(--muted); }
-  .history .q { font-weight: 600; }
-  .history details { border-top: 1px solid var(--line); padding: 8px 0; }
-  .history details:first-of-type { border-top: 0; }
+    font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); } a:hover { color: #c3d6ff; }
+  button, input, textarea { font-family: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-visible {
+    outline: 3px solid var(--accent); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  mark { background: #3a4a1f; color: #e7f5c8; border-radius: 3px; padding: 0 2px; }
+  .app { min-height: 100vh; display: flex; flex-direction: column; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 20px;
+    border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 30; }
+  .tog { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid var(--line2); background: var(--input); font-size: 14px; font-weight: 500; cursor: pointer; }
+  .tog[aria-pressed="true"] { border-color: var(--sel-line); }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { height: 40px; width: auto; display: block; }
+  .tagline { font-size: 12px; color: var(--muted); }
+
+  .body { display: flex; flex-wrap: wrap; flex: 1; align-items: stretch; }
+  .left { flex: 1 1 300px; max-width: 320px; min-width: 260px; border-right: 1px solid var(--line);
+    background: var(--panel); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  main { flex: 999 1 560px; min-width: 0; padding: 28px 24px; display: flex; justify-content: center; }
+  .col { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 18px; }
+  .right { flex: 1 1 320px; max-width: 360px; border-left: 1px solid var(--line); background: var(--panel);
+    padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; }
+
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px;
+    background: var(--bg); border-radius: 10px; }
+  .tabs button { height: 36px; border-radius: 8px; border: 0; font-size: 13px; font-weight: 600; cursor: pointer;
+    background: transparent; color: var(--muted); }
+  .tabs button[aria-selected="true"] { background: #1f2b45; color: var(--text); }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+  .field input { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line2);
+    background: var(--bg); font-size: 14px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .meta-line { font-size: 12px; color: var(--muted); }
+  .doc { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card2); }
+  .doc.on { border-color: var(--sel-line); background: var(--sel); }
+  .doc input { width: 18px; height: 18px; accent-color: var(--accent); margin: 2px 0 0; }
+  .doc .name { font-weight: 600; font-size: 14px; word-break: break-word; }
+  .doc .sub { font-size: 12px; color: var(--muted); }
+  .doc .stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .limit { font-size: 12px; color: var(--warn); }
+
+  .empty { border: 1px dashed #2f3d5c; border-radius: 12px; padding: 20px; text-align: center; color: var(--muted);
+    line-height: 1.5; }
+  .empty strong { color: var(--text); }
+  .primary { height: 44px; padding: 0 22px; border-radius: 10px; border: 0; background: var(--accent);
+    color: var(--accent-text); font-weight: 700; font-size: 15px; cursor: pointer; }
+  .primary:disabled { opacity: .55; cursor: progress; }
+  .secondary { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line2);
+    background: var(--input); font-weight: 600; cursor: pointer; }
+  .smallbtn { height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line2);
+    background: var(--input); cursor: pointer; }
+  .prompt { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--input); }
+  .prompt strong { font-size: 13px; }
+  .pw { display: flex; align-items: center; border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); }
+  .pw input { flex: 1; height: 40px; padding: 0 12px; border: 0; background: transparent; font-size: 14px; min-width: 0; }
+  .pw button { width: 44px; height: 40px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+  .status { font-size: 12px; color: var(--muted); }
+  .status.bad { color: var(--warn); }
+  .up { display: flex; flex-direction: column; gap: 2px; }
+
+  .scope { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .scope .lbl { font-size: 12px; color: var(--muted); }
+  .chip { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 999px;
+    background: var(--chip); color: var(--chip-text); font-size: 13px; }
+  .chip button { width: 24px; height: 24px; border-radius: 999px; border: 0; background: #2a3c66;
+    color: var(--chip-text); cursor: pointer; }
+  .all { font-size: 13px; color: var(--chip-text); }
+
+  .ask { border: 1px solid var(--line2); border-radius: 14px; background: var(--card); padding: 14px;
+    display: flex; flex-direction: column; gap: 10px; }
+  .ask label { font-size: 13px; font-weight: 600; }
+  textarea { resize: vertical; border: 0; background: transparent; font-size: 16px; line-height: 1.5; outline: none;
+    min-height: 72px; }
+  textarea:focus-visible { outline: none; }
+  .ask:focus-within { border-color: var(--accent); }
+  .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .bar .grow { flex: 1; }
+  .hintline { font-size: 12px; color: var(--faint); }
+  .plus { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--line2); background: var(--input);
+    font-size: 20px; cursor: pointer; }
+
+  .sugg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sugg button { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line2); background: var(--card2);
+    color: #cdd6e6; font-size: 13px; cursor: pointer; text-align: left; }
+  .sugg button:hover { border-color: var(--accent); }
+
+  article { border: 1px solid #22304a; border-radius: 14px; background: var(--card); padding: 20px;
+    display: flex; flex-direction: column; gap: 12px; line-height: 1.6; }
+  article.abstain { border-color: #8a6d1f; background: #1d1a10; }
+  article.error { border-color: #9b3f3f; background: #241415; }
+  .kicker { font-size: 12px; font-weight: 600; color: var(--ok); text-transform: uppercase; letter-spacing: .06em; }
+  .abstain .kicker { color: var(--warn); } .error .kicker { color: #ff8a8a; }
+  article p { margin: 0; white-space: pre-wrap; }
+  .foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid var(--line);
+    padding-top: 12px; }
+  .foot .grow { flex: 1; }
+  .foot span { font-size: 12px; color: var(--faint); word-break: break-all; }
+  .skel { height: 14px; border-radius: 7px; background: linear-gradient(90deg, #172033 25%, #22304a 50%, #172033 75%);
+    background-size: 200% 100%; animation: sh 1.2s infinite; }
+  @keyframes sh { to { background-position: -200% 0; } }
+
+  .right h2 { font-size: 15px; margin: 0; display: flex; align-items: baseline; gap: 8px; }
+  .right h2 small { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .src { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column;
+    gap: 10px; background: var(--card); }
+  .src .dname { font-size: 14px; font-weight: 600; }
+  .cite { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 8px; background: var(--bg); }
+  .cite:target { outline: 2px solid var(--accent); }
+  .cite .where { font-size: 12px; color: var(--link); }
+  .cite .snip { font-size: 13px; color: #cdd6e6; line-height: 1.5; }
+  .cite a.open { font-size: 12px; }
+  .unused { font-size: 12px; color: var(--faint); padding-top: 4px; border-top: 1px solid var(--line); }
+  .placeholder { font-size: 13px; color: var(--muted); }
+  a.ref { text-decoration: none; }
+
+  @media (max-width: 1180px) { .right { max-width: none; flex-basis: 100%; border-left: 0; border-top: 1px solid var(--line); } }
+  @media (max-width: 900px) {
+    .left { position: fixed; top: 65px; left: 0; bottom: 0; width: 320px; max-width: 90vw; z-index: 20;
+      overflow-y: auto; box-shadow: 8px 0 24px #0008; }
+    main { padding: 20px 14px; }
+    .tagline { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<main>
-  <header class="topbar">
-    <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="ClaimWise logo">
-      <path d="M24 3 6 10v13c0 11 7.5 19.5 18 22 10.5-2.500 18-11 18-22V10z" fill="var(--accent)"/>
-      <path d="M17 15h10l6 6v12H17z" fill="var(--accent-text)"/>
-      <path d="M26 15v7h7" fill="none" stroke="var(--accent)" stroke-width="1.600"/>
-      <path d="M20.500 28.500l2.500 2.500 5-5.500" fill="none" stroke="var(--accent)" stroke-width="2.200"
-        stroke-linecap="round" stroke-linejoin="round"/>
+<div class="app">
+<header>
+  <button class="tog" id="toggle" type="button" aria-label="Toggle documents sidebar" aria-pressed="true" aria-controls="left">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h6v16H4zM14 4h6v16h-6z"/></svg>Documents</button>
+  <div class="brand">
+    <svg class="logo" viewBox="14 8 280 72" role="img" aria-label="ClaimWise">
+      <g transform="translate(14,12)"><path d="M10 4 H40 L52 16 V60 H10 Z" fill="#F3F0E9"/><path d="M40 4 V16 H52" fill="#14171C" opacity="0.35"/><rect x="17" y="22" width="20" height="4" fill="#14171C" opacity="0.55"/><rect x="17" y="30" width="26" height="4" fill="#14171C" opacity="0.55"/><rect x="13" y="38" width="47" height="8" fill="#E8572B"/><rect x="17" y="50" width="16" height="4" fill="#14171C" opacity="0.55"/></g>
+      <text x="90" y="57" font-family="Inter, 'DejaVu Sans', 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="700" letter-spacing="-1.2" fill="#F3F0E9">Claim<tspan dx="-4" fill="#E8572B">Wise</tspan></text>
     </svg>
-    <div class="brand">
-      <h1>ClaimWise</h1>
-      <p class="sub">Insurance policy Q&amp;A. Answers come only from the documents, with citations you can open.</p>
-    </div>
-  </header>
-
-  <div class="layout">
-    <section aria-label="Ask and answer">
-      <form id="form" class="card">
-        <label for="q">Your question</label>
-        <textarea id="q" maxlength="1000" required
-          placeholder="e.g. Is flood damage covered under my motor policy?"></textarea>
-        <div class="row">
-          <span class="count" id="count">0 / 1000</span>
-          <span class="plusrow">
-            <span class="count" id="pdf-hint">PDF only &middot; max 50 MB</span>
-            <button class="plus" id="plus" type="button" aria-label="Add a PDF document" title="Add a PDF document">+</button>
-            <button class="ask" id="ask" type="submit">Ask</button>
-          </span>
-        </div>
-        <input id="file" type="file" accept=".pdf,application/pdf" hidden>
-        <div class="scope" id="scope" hidden>
-          <span id="scope-name"></span>
-          <button class="plus" id="scope-clear" type="button" aria-label="Ask about all documents again">&times;</button>
-        </div>
-        <div class="mine" id="mine" hidden></div>
-        <div class="uploadbox" id="uploadbox" hidden>
-          <div id="picked" class="count"></div>
-          <div class="row" id="creds">
-            <input id="user" type="text" value="admin" autocomplete="username" aria-label="Upload user">
-            <span class="passwrap">
-              <input id="pass" type="password" autocomplete="current-password"
-                placeholder="Upload password" aria-label="Upload password">
-              <button class="link" id="eye" type="button" aria-pressed="false" aria-label="Show password" title="Show password">&#128065;</button>
-            </span>
-            <button class="ask" id="send" type="button">Upload</button>
-            <button class="plus" id="cancel" type="button" aria-label="Cancel upload">&times;</button>
-          </div>
-          <div class="count" id="upload-status" role="status"></div>
-        </div>
-        <div class="examples" id="examples" aria-label="Example questions"></div>
-      </form>
-      <div id="out" aria-live="polite"></div>
-      <div class="card history" id="history" hidden>
-        <div class="row" style="margin-top:0">
-          <h2>Earlier questions</h2>
-          <button class="link" id="new-chat" type="button">New chat</button>
-        </div>
-        <div id="history-list"></div>
-      </div>
-    </section>
-
-    <aside class="stick" aria-label="Sources">
-      <div id="sources"></div>
-    </aside>
+    <span class="tagline">Insurance policy Q&amp;A</span>
   </div>
-</main>
+</header>
+
+<div class="body">
+  <aside class="left" id="left" aria-label="Documents">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-system" aria-selected="true" type="button">System</button>
+      <button role="tab" id="tab-uploads" aria-selected="false" type="button">My uploads</button>
+    </div>
+    <label class="field">Filter
+      <input id="filter" type="search" placeholder="Search documents"></label>
+
+    <div class="list" id="system-pane">
+      <span class="meta-line" id="selcount">0 of 3 selected</span>
+      <div class="list" id="system-list"></div>
+      <span class="limit" id="limit" hidden>You can ask about up to 3 documents.</span>
+    </div>
+
+    <div class="list" id="uploads-pane" hidden>
+      <div class="list" id="uploads-list"></div>
+      <div class="empty" id="uploads-empty">No uploads yet. Use + to add a PDF.<br><strong>PDF only &middot; max 20 MB</strong></div>
+      <button class="primary" id="upload-btn" type="button">+ Upload PDF</button>
+      <div class="prompt" id="login" hidden>
+        <strong id="picked"></strong>
+        <label class="field" for="user">User</label>
+        <div class="pw"><input id="user" type="text" value="admin" autocomplete="username"></div>
+        <label class="field" for="pass">Upload password</label>
+        <div class="pw">
+          <input id="pass" type="password" autocomplete="current-password">
+          <button id="eye" type="button" aria-label="Show password" title="Show password" aria-pressed="false">
+            <svg id="eye-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg id="eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" hidden><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 6.6C3.6 8.4 2 12 2 12s4 7 10 7a9.600 9.600 0 0 0 4.100-.9"/><path d="M9.900 9.900a3 3 0 0 0 4.200 4.200"/></svg>
+          </button>
+        </div>
+        <button class="secondary" id="send" type="button">Upload</button>
+      </div>
+      <div class="status" id="upload-status" role="status"></div>
+      <input id="file" type="file" accept=".pdf,application/pdf" hidden>
+    </div>
+  </aside>
+
+  <main>
+    <div class="col">
+      <div class="scope" id="scope" aria-live="polite"></div>
+
+      <form class="ask" id="form">
+        <label for="q">Your question</label>
+        <textarea id="q" maxlength="1000" required rows="3"
+          placeholder="e.g. Is flood damage covered under my motor policy?"></textarea>
+        <div class="bar">
+          <span class="hintline" id="count">0 / 1000 &middot; Enter to send &middot; PDF only, max 20 MB</span>
+          <span class="grow"></span>
+          <button class="plus" id="plus" type="button" aria-label="Upload a PDF" title="Upload a PDF">+</button>
+          <button class="primary" id="askbtn" type="submit">Ask</button>
+        </div>
+      </form>
+
+      <div class="sugg" id="suggest" aria-label="Suggested questions"></div>
+      <div id="out" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <aside class="right" aria-label="Sources"><div id="sources"></div></aside>
+</div>
+</div>
 
 <script>
 "use strict";
-const EXAMPLES = [
+const MAX = 1000;
+const MAX_DOCS = 3;
+const MAX_MB = 20;
+const GENERAL = [
   "Is flood damage covered under the motor policy?",
   "What is excluded from the home insurance policy?",
   "What does the personal accident policy cover for permanent disability?",
   "Does the travel policy cover a delayed flight?",
 ];
-const MAX = 1000;
-const form = document.getElementById("form");
-const q = document.getElementById("q");
-const ask = document.getElementById("ask");
-const out = document.getElementById("out");
-const count = document.getElementById("count");
+// Questions below are answerable from each document (checked in the evaluation set).
+const SYSTEM_QUESTIONS = {
+  "Motor-Insurance-Policy-Wording": [
+    "What is the maximum medical expense the motor policy pays for any one accident?",
+    "How many days of notice does the company give to cancel a motor policy?",
+    "Does the motor policy cover damage to tyres and under what conditions?"],
+  "Home-Insurance-Policy-Wording": [
+    "What deductible applies to earthquake losses under the home policy?",
+    "Is rain damage covered under the home policy?",
+    "When does the home policy cover theft, and what are the limits and exceptions?"],
+  "Domestic-Air-Travel-Policy-Wording": [
+    "What is the maximum insured age under the domestic air travel policy?",
+    "After how long a delay does the domestic travel policy pay for flight delay expenses?",
+    "What is the maximum duration of a covered trip under the domestic air travel policy?"],
+  "Policy-Wording-ScheduleEx.-Countries": [
+    "What is the maximum payable for replacing a lost passport under the international travel policy?",
+    "What is the maximum payable for trip cancellation under the international travel policy?",
+    "What is the maximum duration of a covered trip under the international travel policy?"],
+  "Personal-Accident-Insurance-Policy-Wording": [
+    "Within how many days must a personal accident be notified to the company in writing?",
+    "What is the Free Voyage cover in the personal accident policy?",
+    "Within what time must a personal accident claim for death or permanent disablement be paid?"],
+};
+const TAGS = { motor: "Motor", home: "Home", travel: "Travel", personal_accident: "Accident", other: "Other" };
+
+const $ = (id) => document.getElementById(id);
+const q = $("q");
+const askBtn = $("askbtn");
+const out = $("out");
 let controller = null;
-let scopeDoc = null;
+let tab = "system";
+let docs = [];            // every indexed document from GET /documents
+let selected = [];        // doc ids the next question is limited to (max 3)
+let uploads = [];         // this browser's uploads: {doc_id, name}
+let pending = null;       // {name, status, error} for an upload in progress or failed
+const UPLOADS_KEY = "claimwise-uploads";
+const SIDEBAR_KEY = "claimwise-sidebar";
+const SUGGEST_KEY = "claimwise-suggest-";
+try { uploads = JSON.parse(localStorage.getItem(UPLOADS_KEY)) || []; } catch { uploads = []; }
 
 function el(tag, attrs, ...children) {
   const node = document.createElement(tag);
@@ -182,147 +278,253 @@ function el(tag, attrs, ...children) {
   for (const c of children) node.append(c);
   return node;
 }
+function prettyName(docId) { return docId.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim(); }
+function nameOf(docId) {
+  const up = uploads.find((u) => u.doc_id === docId);
+  return up ? up.name : prettyName(docId);
+}
 
-// Model text is only ever inserted as text nodes; [n] becomes a link to source n.
-function renderAnswer(text, sourceRefs) {
-  const p = el("p", { class: "answer" });
-  const parts = text.split(/(\[\d+\])/);
-  for (const part of parts) {
-    const m = /^\[(\d+)\]$/.exec(part);
-    if (m && sourceRefs.has(Number(m[1]))) {
-      p.append(el("a", { class: "ref", href: "#src-" + m[1], "aria-label": "Source " + m[1] }, m[1]));
-    } else if (part) {
-      p.append(document.createTextNode(part));
+// ---------- sidebar ----------
+const left = $("left");
+function setSidebar(open) {
+  left.hidden = !open;
+  $("toggle").setAttribute("aria-pressed", String(open));
+  localStorage.setItem(SIDEBAR_KEY, open ? "1" : "0");
+}
+$("toggle").addEventListener("click", () => setSidebar(left.hidden));
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && !left.hidden && window.innerWidth <= 900) setSidebar(false);
+});
+setSidebar(localStorage.getItem(SIDEBAR_KEY) === null ? window.innerWidth > 900 : localStorage.getItem(SIDEBAR_KEY) === "1");
+
+function pickTab(name) {
+  tab = name;
+  for (const t of ["system", "uploads"]) {
+    $("tab-" + t).setAttribute("aria-selected", String(t === name));
+    $(t + "-pane").hidden = t !== name;
+  }
+  renderDocs();
+}
+$("tab-system").addEventListener("click", () => pickTab("system"));
+$("tab-uploads").addEventListener("click", () => pickTab("uploads"));
+$("filter").addEventListener("input", renderDocs);
+
+function toggleDoc(id) {
+  if (selected.includes(id)) selected = selected.filter((x) => x !== id);
+  else if (selected.length >= MAX_DOCS) { $("limit").hidden = false; renderDocs(); return; }
+  else selected = [...selected, id];
+  $("limit").hidden = true;
+  renderAll();
+}
+
+function docRow(id, title, sub) {
+  const on = selected.includes(id);
+  const box = el("input", { type: "checkbox", "aria-label": "Ask about " + title });
+  box.checked = on;
+  box.addEventListener("change", () => toggleDoc(id));
+  return el("label", { class: "doc" + (on ? " on" : "") }, box,
+    el("span", { class: "stack" }, el("span", { class: "name" }, title), el("span", { class: "sub" }, sub)));
+}
+
+function renderDocs() {
+  const needle = $("filter").value.trim().toLowerCase();
+  const match = (title) => !needle || title.toLowerCase().includes(needle);
+  $("selcount").textContent = selected.length + " of " + MAX_DOCS + " selected";
+  const system = docs.filter((d) => d.system && match(prettyName(d.doc_id)));
+  $("system-list").replaceChildren(...(system.length ? system.map((d) =>
+    docRow(d.doc_id, prettyName(d.doc_id),
+      (TAGS[d.policy_type] || "Other") + " · " + d.pages + " pages · " + d.chunks + " chunks"))
+    : [el("span", { class: "status" }, docs.length ? "No documents match." : "Loading documents…")]));
+  const mine = uploads.filter((u) => match(u.name));
+  const rows = mine.map((u) => {
+    const d = docs.find((x) => x.doc_id === u.doc_id);
+    return docRow(u.doc_id, u.name, "Ready" + (d ? " · " + d.pages + " pages · " + d.chunks + " chunks" : ""));
+  });
+  if (pending) rows.unshift(el("div", { class: "doc" }, el("span", { class: "stack" },
+    el("span", { class: "name" }, pending.name),
+    el("span", { class: "sub" + (pending.error ? " bad" : "") }, pending.error ? "Failed: " + pending.error : "Indexing…"))));
+  $("uploads-list").replaceChildren(...rows);
+  $("uploads-empty").hidden = uploads.length > 0 || !!pending;
+}
+
+async function loadDocs() {
+  try {
+    const resp = await fetch("/documents");
+    if (resp.ok) docs = await resp.json();
+  } catch { /* the list stays empty; asking still works */ }
+  if (!docs.length) $("system-list").replaceChildren(el("span", { class: "status bad" }, "Could not load documents."));
+  else renderDocs();
+}
+
+// ---------- scope chips and suggestions ----------
+function renderScope() {
+  const nodes = [el("span", { class: "lbl" }, "Asking about:")];
+  if (!selected.length) nodes.push(el("span", { class: "all" }, "Searching all policy documents"));
+  for (const id of selected) {
+    const rm = el("button", { type: "button", "aria-label": "Remove " + nameOf(id) }, "×");
+    rm.addEventListener("click", () => toggleDoc(id));
+    nodes.push(el("span", { class: "chip" }, nameOf(id), rm));
+  }
+  $("scope").replaceChildren(...nodes);
+}
+
+const generated = {};     // upload doc id -> generated questions (fetched once)
+async function questionsFor(id) {
+  if (SYSTEM_QUESTIONS[id]) return SYSTEM_QUESTIONS[id];
+  if (generated[id]) return generated[id];
+  const cached = localStorage.getItem(SUGGEST_KEY + id);
+  if (cached) return (generated[id] = JSON.parse(cached));
+  try {
+    const resp = await fetch("/suggest", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ doc_id: id }) });
+    const body = resp.ok ? await resp.json() : null;
+    if (body && body.questions.length) {
+      localStorage.setItem(SUGGEST_KEY + id, JSON.stringify(body.questions));
+      return (generated[id] = body.questions);
     }
-  }
-  return p;
+  } catch { /* no suggestions for this document */ }
+  return [];
 }
 
-function prettyName(docId) {
-  return docId.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+let suggestToken = 0;
+// Suggestions follow the selection: general ones for "all", otherwise at least one per
+// selected document, up to four, taken in turn.
+async function renderSuggest() {
+  const token = ++suggestToken;
+  let questions = GENERAL;
+  if (selected.length) {
+    $("suggest").replaceChildren(el("span", { class: "status" }, "Preparing questions…"));
+    const lists = await Promise.all(selected.map(questionsFor));
+    if (token !== suggestToken) return;
+    questions = [];
+    for (let i = 0; questions.length < 4 && lists.some((l) => i < l.length); i++)
+      for (const l of lists) if (i < l.length && questions.length < 4) questions.push(l[i]);
+  }
+  $("suggest").replaceChildren(...questions.map((text) => {
+    const b = el("button", { type: "button" }, text);
+    b.addEventListener("click", () => { q.value = text; q.dispatchEvent(new Event("input")); q.focus(); });
+    return b;
+  }));
 }
 
-function renderSources(sources) {
-  const list = el("ol", { class: "sources" });
-  for (const s of sources) {
-    const where = "Page " + s.page + (s.section ? " · " + s.section : "");
-    list.append(el("li", { id: "src-" + s.ref },
-      el("span", { class: "n" }, String(s.ref)),
-      el("div", {}, el("a", { class: "src-title", href: "/documents/" + encodeURIComponent(s.doc_id) + "#page=" + s.page,
-        target: "_blank", rel: "noopener" }, prettyName(s.doc_id)),
-        el("div", { class: "count" }, where + " · match " + s.score.toFixed(2)))));
+function renderAll() { renderDocs(); renderScope(); renderSuggest(); }
+
+// ---------- answer and sources ----------
+// Model text is only ever inserted as text nodes; [n] becomes a link to source n.
+function answerParagraphs(text, refs) {
+  return text.split(/\n{2,}/).map((para) => {
+    const p = el("p");
+    for (const part of para.split(/(\[\d+\])/)) {
+      const m = /^\[(\d+)\]$/.exec(part);
+      if (m && refs.has(Number(m[1]))) p.append(el("a", { class: "ref", href: "#src-" + m[1], "aria-label": "Source " + m[1] }, part));
+      else if (part) p.append(document.createTextNode(part));
+    }
+    return p;
+  });
+}
+
+function showSources(body, searched) {
+  const box = $("sources");
+  if (!body || body.abstained || !body.sources.length) {
+    box.replaceChildren(el("div", { class: "list" }, el("h2", {}, "Sources"),
+      el("p", { class: "placeholder" }, body
+        ? "No document supported an answer, so nothing is cited."
+        : "The pages an answer is based on appear here, grouped by document.")));
+    return;
   }
-  return el("div", { class: "card" }, el("h2", {}, "Sources"), list);
+  const groups = new Map();
+  for (const s of body.sources) groups.set(s.doc_id, [...(groups.get(s.doc_id) || []), s]);
+  const nodes = [el("h2", {}, "Sources", el("small", {}, groups.size + (groups.size === 1 ? " document used" : " documents used")))];
+  for (const [id, cites] of groups) {
+    nodes.push(el("section", { class: "src" }, el("span", { class: "dname" }, nameOf(id)),
+      ...cites.map((s) => el("div", { class: "cite", id: "src-" + s.ref },
+        el("span", { class: "where" }, "[" + s.ref + "] Page " + s.page + (s.section ? " · " + s.section : "")),
+        el("span", { class: "snip" }, "…" + s.snippet + "…"),
+        el("a", { class: "open", href: "/documents/" + encodeURIComponent(id) + "#page=" + s.page,
+          target: "_blank", rel: "noopener" }, "Open page")))));
+  }
+  const unused = searched.filter((id) => !groups.has(id));
+  if (unused.length) nodes.push(el("div", { class: "unused" }, "Searched, not used: " + unused.map(nameOf).join(", ")));
+  box.replaceChildren(...nodes);
 }
-const sourcesPanel = document.getElementById("sources");
-function showSources(node) {
-  sourcesPanel.replaceChildren(node || el("div", { class: "card" }, el("h2", {}, "Sources"),
-    el("p", { class: "count" }, "Cited sources appear here after you ask a question.")));
-}
-showSources(null);
 
 function show(...nodes) { out.replaceChildren(...nodes); }
-
-const HISTORY_KEY = "claimwise-history";
-const UPLOADS_KEY = "claimwise-uploads";
-const HISTORY_MAX = 20;
-function load(key) {
-  try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; }
-}
-function renderHistory() {
-  const items = load(HISTORY_KEY);
-  document.getElementById("history").hidden = items.length === 0;
-  document.getElementById("history-list").replaceChildren(...items.map((it) =>
-    el("details", {}, el("summary", { class: "q" }, it.question),
-      el("p", { class: "answer" }, it.answer))));
-}
-function remember(question, answer) {
-  const items = [{ question, answer }, ...load(HISTORY_KEY)].slice(0, HISTORY_MAX);
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
-  renderHistory();
-}
-document.getElementById("new-chat").addEventListener("click", () => {
-  localStorage.removeItem(HISTORY_KEY);
-  renderHistory();
-  show();
-  showSources(null);
-  setScope(null);
-});
-function renderUploads() {
-  const items = load(UPLOADS_KEY);
-  const box = document.getElementById("mine");
-  box.hidden = items.length === 0;
-  box.replaceChildren(...(items.length ? [document.createTextNode("Your uploads:")] : []),
-    ...items.map((it) => {
-      const chip = el("button", { class: "chip", type: "button", title: "Ask only about this document" }, it.name);
-      chip.addEventListener("click", () => setScope(it.doc_id));
-      return chip;
-    }));
-}
-function rememberUpload(docId, name) {
-  const items = load(UPLOADS_KEY).filter((it) => it.doc_id !== docId);
-  localStorage.setItem(UPLOADS_KEY, JSON.stringify([{ doc_id: docId, name }, ...items]));
-  renderUploads();
-}
-
 function showError(message, requestId) {
-  show(el("div", { class: "card error", role: "alert" }, el("strong", {}, "Something went wrong. "),
-    document.createTextNode(message),
-    requestId ? el("div", { class: "meta" }, "Request ID: " + requestId) : ""));
+  show(el("article", { class: "error", role: "alert" }, el("span", { class: "kicker" }, "Something went wrong"),
+    el("p", {}, message), requestId ? el("div", { class: "foot" }, el("span", {}, "Request ID: " + requestId)) : ""));
+}
+
+function renderResult(body, searched) {
+  const footer = body.latency_ms / 1000 + " s · " + body.config.model + " · req " + body.request_id;
+  if (body.abstained) {
+    const where = searched.length ? "Searched: " + searched.map(nameOf).join(", ") + ". " : "";
+    show(el("article", { class: "abstain" }, el("span", { class: "kicker" }, "Not found in the policies"),
+      el("p", {}, body.answer),
+      el("p", { class: "hintline" }, where + "Try rephrasing, or add the document that answers it with the + button."),
+      el("div", { class: "foot" }, el("span", {}, footer))));
+    showSources(body, searched);
+    return;
+  }
+  const copy = el("button", { class: "smallbtn", type: "button" }, "Copy");
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(body.answer); copy.textContent = "Copied"; } catch { copy.textContent = "Copy failed"; }
+  });
+  const follow = el("button", { class: "smallbtn", type: "button" }, "Ask a follow-up");
+  follow.addEventListener("click", () => { q.value = ""; q.dispatchEvent(new Event("input")); q.focus(); });
+  show(el("article", {}, el("span", { class: "kicker" }, "Answer"),
+    ...answerParagraphs(body.answer, new Set(body.sources.map((s) => s.ref))),
+    el("div", { class: "foot" }, copy, follow, el("span", { class: "grow" }), el("span", {}, footer))));
+  showSources(body, searched);
 }
 
 async function submit(question) {
   if (controller) controller.abort();
   controller = new AbortController();
-  ask.disabled = true;
-  ask.textContent = "Thinking…";
-  showSources(null);
-  show(el("div", { class: "card" }, "Searching the policy documents…"));
+  const searched = [...selected];
+  askBtn.disabled = true;
+  askBtn.textContent = "Thinking…";
+  showSources(null, searched);
+  show(el("article", { "aria-busy": "true" },
+    el("span", { class: "kicker" }, "Searching " + (searched.length || "all") + " document" + (searched.length === 1 ? "" : "s") + "…"),
+    el("div", { class: "skel" }), el("div", { class: "skel", style: "width:80%" }), el("div", { class: "skel", style: "width:55%" })));
   try {
     const resp = await fetch("/query", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, doc_id: scopeDoc }),
+      body: JSON.stringify({ question, doc_ids: searched }),
       signal: controller.signal,
     });
     const body = await resp.json().catch(() => null);
     if (!resp.ok) {
       const err = body && body.error;
       const hint = resp.status === 429 || resp.status === 503 ? " Please try again in a moment." : "";
-      showError(((err && err.message) || "The service returned an error (" + resp.status + ").") + hint,
-        err && err.request_id);
+      showError(((err && err.message) || "The service returned an error (" + resp.status + ").") + hint, err && err.request_id);
       return;
     }
-    const meta = el("div", { class: "meta" },
-      body.latency_ms + " ms · model " + body.config.model + " · request " + body.request_id);
-    remember(question, body.answer);
-    showSources(null);
-    if (body.abstained) {
-      show(el("div", { class: "card abstain" }, el("h2", {}, "Not found in the policies"),
-        el("p", { class: "answer" }, body.answer),
-        el("p", { class: "count" }, "Try rephrasing, or add the document that answers it with the + button."),
-        meta));
-    } else {
-      const refs = new Set(body.sources.map((s) => s.ref));
-      show(el("div", { class: "card" }, el("h2", {}, "Answer"), renderAnswer(body.answer, refs), meta));
-      showSources(renderSources(body.sources));
-    }
+    renderResult(body, searched);
   } catch (e) {
     if (e.name !== "AbortError") showError("Could not reach the server. Check your connection and try again.");
   } finally {
-    ask.disabled = false;
-    ask.textContent = "Ask";
+    askBtn.disabled = false;
+    askBtn.textContent = "Ask";
   }
 }
 
-const plus = document.getElementById("plus");
-const fileInput = document.getElementById("file");
-const box = document.getElementById("uploadbox");
-const uploadStatus = document.getElementById("upload-status");
-const creds = document.getElementById("creds");
-const userInput = document.getElementById("user");
-const passInput = document.getElementById("pass");
-const send = document.getElementById("send");
+$("form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const question = q.value.trim();
+  if (question) submit(question);
+});
+q.addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("form").requestSubmit(); }
+});
+q.addEventListener("input", () => {
+  $("count").textContent = q.value.length + " / " + MAX + " · Enter to send · PDF only, max " + MAX_MB + " MB";
+});
+
+// ---------- upload ----------
+const fileInput = $("file");
+const uploadStatus = $("upload-status");
 const POLL_MS = 2000;
 const POLL_TRIES = 90;
 const SAVED = "claimwise-upload-login";
@@ -347,80 +549,81 @@ async function uploadPdf(file, login) {
 
 async function startUpload() {
   const file = fileInput.files[0];
-  const login = sessionStorage.getItem(SAVED) || userInput.value + ":" + passInput.value;
+  const login = sessionStorage.getItem(SAVED) || $("user").value + ":" + $("pass").value;
   if (!file || login.endsWith(":")) return;
-  send.disabled = true;
+  $("send").disabled = true;
+  pending = { name: file.name };
+  uploadStatus.className = "status";
   uploadStatus.textContent = "Uploading…";
+  renderDocs();
   try {
     const job = await uploadPdf(file, login);
     sessionStorage.setItem(SAVED, login);
-    creds.hidden = true;
-    if (job.doc_id) { setScope(job.doc_id); rememberUpload(job.doc_id, file.name); }
+    $("login").hidden = true;
+    if (job.doc_id) {
+      uploads = [{ doc_id: job.doc_id, name: file.name }, ...uploads.filter((u) => u.doc_id !== job.doc_id)];
+      localStorage.setItem(UPLOADS_KEY, JSON.stringify(uploads));
+      if (!selected.includes(job.doc_id) && selected.length < MAX_DOCS) selected = [...selected, job.doc_id];
+    }
+    pending = null;
     uploadStatus.textContent = job.status === "duplicate_skipped"
       ? file.name + " was already indexed." : file.name + ": " + job.chunks + " chunks indexed. You can ask about it now.";
+    loadDocs();
+    renderAll();
   } catch (e) {
     sessionStorage.removeItem(SAVED);
-    creds.hidden = false;
+    $("login").hidden = false;
+    pending = { name: file.name, error: e.message };
+    uploadStatus.className = "status bad";
     uploadStatus.textContent = e.message;
+    renderDocs();
   } finally {
-    send.disabled = false;
+    $("send").disabled = false;
     fileInput.value = "";
   }
 }
 
-function setScope(docId) {
-  scopeDoc = docId;
-  document.getElementById("scope-name").textContent = docId ? "Asking only about: " + prettyName(docId) : "";
-  document.getElementById("scope").hidden = !docId;
-}
-document.getElementById("scope-clear").addEventListener("click", () => setScope(null));
-
-plus.addEventListener("click", () => fileInput.click());
+function openPicker() { pickTab("uploads"); setSidebar(true); fileInput.click(); }
+$("plus").addEventListener("click", openPicker);
+$("upload-btn").addEventListener("click", openPicker);
 fileInput.addEventListener("change", () => {
   const file = fileInput.files[0];
   if (!file) return;
-  box.hidden = false;
+  uploadStatus.className = "status bad";
   if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== "application/pdf")) {
-    creds.hidden = true;
-    document.getElementById("picked").textContent = "";
+    $("login").hidden = true;
     uploadStatus.textContent = "Only PDF files are supported. '" + file.name + "' is a "
       + (file.type || file.name.split(".").pop() || "unknown") + " file.";
     fileInput.value = "";
     return;
   }
-  document.getElementById("picked").textContent = "Selected: " + file.name;
+  if (file.size > MAX_MB * 1024 * 1024) {
+    $("login").hidden = true;
+    uploadStatus.textContent = "'" + file.name + "' is over " + MAX_MB + " MB.";
+    fileInput.value = "";
+    return;
+  }
+  uploadStatus.className = "status";
   uploadStatus.textContent = "";
-  if (sessionStorage.getItem(SAVED)) { creds.hidden = true; startUpload(); }
-  else { creds.hidden = false; passInput.focus(); }
+  $("picked").textContent = "Selected: " + file.name;
+  if (sessionStorage.getItem(SAVED)) { $("login").hidden = true; startUpload(); }
+  else { $("login").hidden = false; $("pass").focus(); }
 });
-send.addEventListener("click", startUpload);
-document.getElementById("eye").addEventListener("click", (ev) => {
-  const show = passInput.type === "password";
-  passInput.type = show ? "text" : "password";
-  ev.target.textContent = show ? "\u{1F648}" : "\u{1F441}";
-  ev.target.setAttribute("aria-label", show ? "Hide password" : "Show password");
-  ev.target.title = show ? "Hide password" : "Show password";
-  ev.target.setAttribute("aria-pressed", String(show));
+$("send").addEventListener("click", startUpload);
+$("pass").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); startUpload(); } });
+$("eye").addEventListener("click", () => {
+  const reveal = $("pass").type === "password";
+  $("pass").type = reveal ? "text" : "password";
+  $("eye-on").hidden = reveal;
+  $("eye-off").hidden = !reveal;
+  $("eye").setAttribute("aria-label", reveal ? "Hide password" : "Show password");
+  $("eye").title = reveal ? "Hide password" : "Show password";
+  $("eye").setAttribute("aria-pressed", String(reveal));
 });
-passInput.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); startUpload(); } });
-document.getElementById("cancel").addEventListener("click", () => { fileInput.value = ""; box.hidden = true; });
 
-form.addEventListener("submit", (ev) => {
-  ev.preventDefault();
-  const question = q.value.trim();
-  if (question) submit(question);
-});
-q.addEventListener("keydown", (ev) => {
-  if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); form.requestSubmit(); }
-});
-q.addEventListener("input", () => { count.textContent = q.value.length + " / " + MAX; });
-renderHistory();
-renderUploads();
-for (const text of EXAMPLES) {
-  const chip = el("button", { class: "chip", type: "button" }, text);
-  chip.addEventListener("click", () => { q.value = text; q.dispatchEvent(new Event("input")); q.focus(); });
-  document.getElementById("examples").append(chip);
-}
+renderAll();
+showSources(null, []);
+loadDocs();
 </script>
 </body>
 </html>
