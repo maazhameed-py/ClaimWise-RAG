@@ -21,10 +21,19 @@
   body { margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
-  .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 12px 0 20px; }
+  .logo { flex: none; width: 40px; height: 40px; }
+  .brand h1 { font-size: 1.35rem; margin: 0; line-height: 1.1; }
+  .brand .sub { margin: 2px 0 0; font-size: .85rem; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
+  .layout .stick { position: sticky; top: 16px; }
+  .layout section > * + *, #out > * + * { margin-top: 16px; }
+  .plusrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  button.addpdf { background: var(--chip); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer; }
   .layout .card { margin-top: 0; }
   .side { display: flex; flex-direction: column; gap: 16px; }
-  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } .layout .stick { position: static; } }
   h1 { font-size: 1.5rem; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0 0 24px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
@@ -82,17 +91,34 @@
 </head>
 <body>
 <main>
-  <h1>ClaimWise</h1>
-  <p class="sub">Ask a question about the insurance policy documents. Answers come only from the
-    documents, with citations you can open.</p>
+  <header class="topbar">
+    <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="ClaimWise logo">
+      <path d="M24 3 6 10v13c0 11 7.5 19.5 18 22 10.5-2.500 18-11 18-22V10z" fill="var(--accent)"/>
+      <path d="M17 15h10l6 6v12H17z" fill="var(--accent-text)"/>
+      <path d="M26 15v7h7" fill="none" stroke="var(--accent)" stroke-width="1.600"/>
+      <path d="M20.500 28.500l2.500 2.500 5-5.500" fill="none" stroke="var(--accent)" stroke-width="2.200"
+        stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="brand">
+      <h1>ClaimWise</h1>
+      <p class="sub">Insurance policy Q&amp;A. Answers come only from the documents, with citations you can open.</p>
+    </div>
+  </header>
 
   <div class="layout">
-    <aside class="side" aria-label="Documents and history">
-      <div class="card">
-        <h2>Documents</h2>
-        <p class="count" style="margin:0 0 8px">Ask about all five policy documents, or add any PDF of your own.</p>
-        <button class="ask" id="plus" type="button" style="width:100%">+ Add a PDF</button>
-        <div class="count" id="pdf-hint" style="margin-top:6px">PDF only &middot; max 50 MB</div>
+    <section aria-label="Ask and answer">
+      <form id="form" class="card">
+        <label for="q">Your question</label>
+        <textarea id="q" maxlength="1000" required
+          placeholder="e.g. Is flood damage covered under my motor policy?"></textarea>
+        <div class="row">
+          <span class="count" id="count">0 / 1000</span>
+          <span class="plusrow">
+            <span class="count" id="pdf-hint">PDF only &middot; max 50 MB</span>
+            <button class="plus" id="plus" type="button" aria-label="Add a PDF document" title="Add a PDF document">+</button>
+            <button class="ask" id="ask" type="submit">Ask</button>
+          </span>
+        </div>
         <input id="file" type="file" accept=".pdf,application/pdf" hidden>
         <div class="scope" id="scope" hidden>
           <span id="scope-name"></span>
@@ -100,7 +126,7 @@
         </div>
         <div class="mine" id="mine" hidden></div>
         <div class="uploadbox" id="uploadbox" hidden>
-              <div id="picked" class="count"></div>
+          <div id="picked" class="count"></div>
           <div class="row" id="creds">
             <input id="user" type="text" value="admin" autocomplete="username" aria-label="Upload user">
             <span class="passwrap">
@@ -113,7 +139,9 @@
           </div>
           <div class="count" id="upload-status" role="status"></div>
         </div>
-      </div>
+        <div class="examples" id="examples" aria-label="Example questions"></div>
+      </form>
+      <div id="out" aria-live="polite"></div>
       <div class="card history" id="history" hidden>
         <div class="row" style="margin-top:0">
           <h2>Earlier questions</h2>
@@ -121,23 +149,9 @@
         </div>
         <div id="history-list"></div>
       </div>
-    </aside>
-
-    <section aria-label="Chat">
-      <form id="form" class="card">
-        <label for="q">Your question</label>
-        <textarea id="q" maxlength="1000" required
-          placeholder="e.g. Is flood damage covered under my motor policy?"></textarea>
-        <div class="row">
-          <span class="count" id="count">0 / 1000</span>
-          <button class="ask" id="ask" type="submit">Ask</button>
-        </div>
-        <div class="examples" id="examples" aria-label="Example questions"></div>
-      </form>
-      <div id="out" aria-live="polite"></div>
     </section>
 
-    <aside aria-label="Sources">
+    <aside class="stick" aria-label="Sources">
       <div id="sources"></div>
     </aside>
   </div>
@@ -201,7 +215,11 @@ function renderSources(sources) {
   return el("div", { class: "card" }, el("h2", {}, "Sources"), list);
 }
 const sourcesPanel = document.getElementById("sources");
-function showSources(node) { sourcesPanel.replaceChildren(...(node ? [node] : [])); }
+function showSources(node) {
+  sourcesPanel.replaceChildren(node || el("div", { class: "card" }, el("h2", {}, "Sources"),
+    el("p", { class: "count" }, "Cited sources appear here after you ask a question.")));
+}
+showSources(null);
 
 function show(...nodes) { out.replaceChildren(...nodes); }
 
