@@ -179,27 +179,27 @@ Most work runs in parallel. These are the places where one person's task needs t
     - [x] `doc_id`, `doc_hash`, `doc_version`, `policy_type` (indexed), `page`, `section`, `chunk_index`, `text`
     - [x] Unit tests on a sample PDF
 
-- [ ] **F2.3 Queue and workers** · M1 · Umair
-  - [ ] **T2.3.1 Ingestion API**
-    - [ ] `POST /ingest` (upload or path), validate type and size, push job to a Redis list
-    - [ ] `GET /ingest/{job_id}` status
-  - [ ] **T2.3.2 Worker**
-    - [ ] Block on the Redis list, parse, chunk, embed in batches (dense + BM25 sparse), upsert to Qdrant
-    - [ ] Runs as N replicas: `--scale ingestion-worker=3`
-  - [ ] **T2.3.3 Ingestion metrics and logs**
-    - [ ] Chunks per second, documents indexed, failures; JSON log per job
+- [x] **F2.3 Queue and workers** · M1 · Umair
+  - [x] **T2.3.1 Ingestion API**
+    - [x] `POST /ingest` (upload), validate type and size, push job to a Redis list
+    - [x] `GET /ingest/{job_id}` status
+  - [x] **T2.3.2 Worker**
+    - [x] Block on the Redis list, parse, chunk, embed in batches (dense + BM25 sparse), upsert to Qdrant
+    - [x] Runs as N replicas: `--scale ingestion-worker=3`
+  - [x] **T2.3.3 Ingestion metrics and logs**
+    - [x] Chunks per second, documents indexed, failures; JSON log per job
 
 - [ ] **F2.4 Dedupe and versioning** · M1 · Umair
-  - [ ] **T2.4.1 Duplicate check**
-    - [ ] Skip a file whose SHA-256 is already indexed; log `duplicate_skipped`
-    - [ ] Deterministic point IDs (uuid5 of hash + chunk index) so retries cannot duplicate
+  - [x] **T2.4.1 Duplicate check**
+    - [x] Skip a file whose SHA-256 is already indexed; log `duplicate_skipped`
+    - [x] Deterministic point IDs (uuid5 of hash + chunk index) so retries cannot duplicate
   - [ ] **T2.4.2 New versions**
     - [ ] Same `doc_id`, new hash: index new points, then delete old ones by filter
 
-- [ ] **F2.5 Failure handling** · M1 · Umair
-  - [ ] **T2.5.1 Bad input does not crash ingestion**
-    - [ ] Corrupt, empty, password-protected and non-PDF files: log, dead-letter list, continue
-    - [ ] Tests with each bad file type
+- [x] **F2.5 Failure handling** · M1 · Umair
+  - [x] **T2.5.1 Bad input does not crash ingestion**
+    - [x] Corrupt, empty, password-protected and non-PDF files: log, dead-letter list, continue
+    - [x] Tests with each bad file type
 
 ## E3 Embedding service (Umair, Maaz for the cache)
 

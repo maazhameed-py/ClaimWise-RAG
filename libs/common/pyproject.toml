@@ -9,6 +9,7 @@ dependencies = [
   "structlog>=24.4",
   "prometheus-client>=0.21",
   "qdrant-client>=1.12,<1.14",
+  "redis>=5.2",
 ]
 
 [build-system]

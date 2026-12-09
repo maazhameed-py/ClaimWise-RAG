@@ -84,6 +84,9 @@ paths:
                 doc_id:
                   type: string
                   description: Stable document ID; a new hash under the same ID creates a new version
+                policy_type:
+                  type: string
+                  description: motor, home, travel or personal_accident; inferred from doc_id when omitted
       responses:
         "202":
           description: Job queued
