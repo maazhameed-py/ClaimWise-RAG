@@ -1,0 +1,34 @@
+import re
+
+from fastapi.testclient import TestClient
+from query_api.main import create_app
+from query_api.settings import Settings
+
+
+def page() -> tuple[TestClient, str]:
+    client = TestClient(create_app(Settings(groq_api_keys="test-key")))
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/html")
+    return client, resp.text
+
+
+def test_root_serves_the_demo_page() -> None:
+    _, html = page()
+    assert "<title>ClaimWise" in html
+    assert 'fetch("/query"' in html
+
+
+def test_page_has_no_external_resources_and_never_injects_model_text_as_html() -> None:
+    _, html = page()
+    # Works offline and behind any proxy: no CDN scripts, styles, fonts or images.
+    assert not re.search(r"""(?:src|href)=["']https?://""", html)
+    assert "@import" not in html
+    # Answers and sources come from an LLM and documents: only text nodes are allowed.
+    assert "innerHTML" not in html and "insertAdjacentHTML" not in html
+    assert "document.write" not in html
+
+
+def test_page_is_not_part_of_the_api_schema() -> None:
+    client, _ = page()
+    assert "/" not in client.get("/openapi.json").json()["paths"]

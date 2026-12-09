@@ -3,12 +3,13 @@ import itertools
 import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
+from importlib.resources import files
 from typing import Annotated
 
 import httpx
 from claimwise_common import AppError, get_logger, install, request_id, timed_stage
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
@@ -40,6 +41,9 @@ class QueryResponse(BaseModel):
     sources: list[Source]
     latency_ms: int
     config: dict[str, str | int]
+
+
+DEMO_PAGE = files("query_api").joinpath("static/index.html").read_text(encoding="utf-8")
 
 
 def get_settings(request: Request) -> Settings:
@@ -145,6 +149,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="query-api", lifespan=lifespan)
     app.state.settings = settings
     install(app, settings)
+
+    @app.get("/", include_in_schema=False)
+    def demo_page() -> HTMLResponse:
+        return HTMLResponse(DEMO_PAGE)
 
     @app.get("/health/live")
     def live() -> dict[str, str]:
