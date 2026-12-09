@@ -150,6 +150,8 @@ services:
     build:
       context: .
       dockerfile: services/query-api/Dockerfile
+    volumes:
+      - documents:/documents:ro
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       TOP_K: ${TOP_K:-5}
@@ -159,7 +161,7 @@ services:
     secrets: [groq_api_keys]
     labels:
       traefik.enable: "true"
-      traefik.http.routers.query.rule: "Path(`/`) || PathPrefix(`/health`) || Path(`/docs`) || Path(`/openapi.json`)"
+      traefik.http.routers.query.rule: "Path(`/`) || PathPrefix(`/health`) || PathPrefix(`/documents`) || Path(`/docs`) || Path(`/openapi.json`)"
       traefik.http.routers.query.entrypoints: web
       traefik.http.services.query.loadbalancer.server.port: "8000"
       # Per-client limit on the only endpoint that spends LLM tokens; raise it for load tests.
@@ -230,6 +232,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - uploads:/uploads
+      - documents:/documents
     depends_on:
       redis:
         condition: service_healthy
@@ -412,6 +415,7 @@ volumes:
   qdrant_3_data:
   redis_data:
   uploads:
+  documents:
   prometheus_data:
   grafana_data:
   loki_data:

@@ -35,6 +35,8 @@
   .actions { display: flex; gap: 8px; align-items: center; }
   button.plus { width: 2.4em; height: 2.4em; font-size: 1.2rem; line-height: 1; color: var(--text);
     background: var(--chip); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+  .scope { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: .9rem; color: var(--muted); }
+  .scope button.plus { width: 1.8em; height: 1.8em; font-size: 1rem; }
   .uploadbox { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
   .uploadbox input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
     border-radius: 8px; padding: 8px 10px; }
@@ -51,6 +53,7 @@
   .ref { display: inline-block; min-width: 1.5em; padding: 0 5px; margin: 0 1px; text-align: center;
     background: var(--chip); border: 1px solid var(--line); border-radius: 6px; font-size: .78em;
     font-weight: 600; color: var(--accent); text-decoration: none; vertical-align: super; line-height: 1.4; }
+  a.src-title { color: var(--accent); font-weight: 600; text-decoration: underline; }
   .abstain { background: var(--warn-bg); border-color: var(--warn-line); }
   .error { background: var(--err-bg); border-color: var(--err-line); }
   h2 { font-size: 1rem; margin: 0 0 8px; }
@@ -68,8 +71,8 @@
 <body>
 <main>
   <h1>ClaimWise</h1>
-  <p class="sub">Ask a question about our motor, home, travel or personal accident policies.
-    Answers come only from the policy wordings, with citations.</p>
+  <p class="sub">Ask a question about the insurance policy documents. Answers come only from the
+    documents, with citations you can open. Use <strong>+</strong> to add any PDF you want to ask about.</p>
 
   <form id="form" class="card">
     <label for="q">Your question</label>
@@ -81,6 +84,10 @@
         <button class="plus" id="plus" type="button" aria-label="Add a PDF document" title="Add a PDF document">+</button>
         <button class="ask" id="ask" type="submit">Ask</button>
       </span>
+    </div>
+    <div class="scope" id="scope" hidden>
+      <span id="scope-name"></span>
+      <button class="plus" id="scope-clear" type="button" aria-label="Ask about all documents again">&times;</button>
     </div>
     <input id="file" type="file" accept="application/pdf" hidden>
     <div class="uploadbox" id="uploadbox" hidden>
@@ -116,6 +123,7 @@ const ask = document.getElementById("ask");
 const out = document.getElementById("out");
 const count = document.getElementById("count");
 let controller = null;
+let scopeDoc = null;
 
 function el(tag, attrs, ...children) {
   const node = document.createElement(tag);
@@ -151,7 +159,8 @@ function renderSources(sources) {
     const where = "Page " + s.page + (s.section ? " · " + s.section : "");
     list.append(el("li", { id: "src-" + s.ref },
       el("span", { class: "n" }, String(s.ref)),
-      el("div", {}, el("div", { class: "src-title" }, prettyName(s.doc_id)),
+      el("div", {}, el("a", { class: "src-title", href: "/documents/" + encodeURIComponent(s.doc_id) + "#page=" + s.page,
+        target: "_blank", rel: "noopener" }, prettyName(s.doc_id)),
         el("div", { class: "count" }, where + " · match " + s.score.toFixed(2)))));
   }
   return el("div", { class: "card" }, el("h2", {}, "Sources"), list);
@@ -175,7 +184,7 @@ async function submit(question) {
     const resp = await fetch("/query", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, doc_id: scopeDoc }),
       signal: controller.signal,
     });
     const body = await resp.json().catch(() => null);
@@ -191,7 +200,7 @@ async function submit(question) {
     if (body.abstained) {
       show(el("div", { class: "card abstain" }, el("h2", {}, "Not found in the policies"),
         el("p", { class: "answer" }, body.answer),
-        el("p", { class: "count" }, "Try rephrasing, or name the policy type (motor, home, travel, personal accident)."),
+        el("p", { class: "count" }, "Try rephrasing, or add the document that answers it with the + button."),
         meta));
     } else {
       const refs = new Set(body.sources.map((s) => s.ref));
@@ -246,6 +255,7 @@ async function startUpload() {
     const job = await uploadPdf(file, login);
     sessionStorage.setItem(SAVED, login);
     creds.hidden = true;
+    if (job.doc_id) setScope(job.doc_id);
     uploadStatus.textContent = job.status === "duplicate_skipped"
       ? file.name + " was already indexed." : file.name + ": " + job.chunks + " chunks indexed. You can ask about it now.";
   } catch (e) {
@@ -257,6 +267,13 @@ async function startUpload() {
     fileInput.value = "";
   }
 }
+
+function setScope(docId) {
+  scopeDoc = docId;
+  document.getElementById("scope-name").textContent = docId ? "Asking only about: " + prettyName(docId) : "";
+  document.getElementById("scope").hidden = !docId;
+}
+document.getElementById("scope-clear").addEventListener("click", () => setScope(null));
 
 plus.addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", () => {

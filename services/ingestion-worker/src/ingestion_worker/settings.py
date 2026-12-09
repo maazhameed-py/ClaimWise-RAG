@@ -24,6 +24,7 @@ class Settings(ServiceSettings):
     redis_url: str = "redis://redis:6379/0"
     queue_timeout_s: int = 5  # how long to block on the queue before checking for shutdown
     uploads_dir: Path = Path("/uploads")  # shared volume written by ingestion-api
+    documents_dir: Path = Path("/documents")  # kept copies, served to readers by query-api
     qdrant_url: str = "http://qdrant:6333"
     qdrant_timeout_s: int = 60  # an upsert carries a whole document
     qdrant_collection: str = "policies"

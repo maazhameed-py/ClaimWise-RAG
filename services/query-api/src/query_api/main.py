@@ -10,7 +10,7 @@ from typing import Annotated
 import httpx
 from claimwise_common import AppError, get_logger, install, request_id, timed_stage
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from prometheus_client import Counter
 from pydantic import BaseModel, ConfigDict, Field
 from qdrant_client import AsyncQdrantClient
@@ -40,6 +40,9 @@ class QueryRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     question: str = Field(min_length=1, max_length=1000)
+    doc_id: str | None = Field(
+        default=None, max_length=128, description="Search only this document"
+    )
 
 
 class Source(BaseModel):
@@ -170,6 +173,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def demo_page() -> HTMLResponse:
         return HTMLResponse(DEMO_PAGE)
 
+    @app.get("/documents/{doc_id}", include_in_schema=False)
+    def document(doc_id: str, settings: SettingsDep) -> FileResponse:
+        root = settings.documents_dir.resolve()
+        path = (root / f"{doc_id}.pdf").resolve()
+        if path.parent != root or not path.is_file():
+            raise AppError("not_found", "Unknown document", 404)
+        return FileResponse(path, media_type="application/pdf")
+
     @app.get("/health/live")
     def live() -> dict[str, str]:
         return {"status": "ok"}
@@ -228,6 +239,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     question,
                     settings.top_k,
                     settings.per_type_k,
+                    body.doc_id,
                 )
         except (ResponseHandlingException, UnexpectedResponse) as exc:
             raise AppError("vector_db_unavailable", "Vector database unavailable", 503) from exc
