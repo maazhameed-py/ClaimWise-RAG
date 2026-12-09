@@ -110,6 +110,7 @@ services:
     pull_policy: never
     command: ["python", "-m", "claimwise_common.collection"]
     environment:
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-policies}
       QDRANT_PEERS: 3
       SHARD_NUMBER: 3
       REPLICATION_FACTOR: 2
@@ -158,6 +159,8 @@ services:
       ABSTAIN_SCORE_THRESHOLD: ${ABSTAIN_SCORE_THRESHOLD:-0.30}
       LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
       LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-openai/gpt-oss-20b}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-policies}
     secrets: [groq_api_keys]
     labels:
       traefik.enable: "true"
@@ -230,6 +233,9 @@ services:
       dockerfile: services/ingestion-worker/Dockerfile
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CHUNK_SIZE: ${CHUNK_SIZE:-512}
+      CHUNK_OVERLAP_PCT: ${CHUNK_OVERLAP_PCT:-10}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-policies}
     volumes:
       - uploads:/uploads
       - documents:/documents
@@ -402,6 +408,56 @@ services:
           cpus: "0.5"
           memory: 256m
 
+  # Load tests only: docker compose --profile loadtest up -d llm-mock, then start query-api with
+  # LLM_BASE_URL=http://llm-mock:8004 so no real tokens are spent.
+  llm-mock:
+    <<: *defaults
+    profiles: [loadtest]
+    image: claimwise/llm-mock:local
+    build:
+      context: .
+      dockerfile: services/llm-mock/Dockerfile
+    environment:
+      LATENCY_MS: ${MOCK_LATENCY_MS:-800}
+      JITTER_MS: ${MOCK_JITTER_MS:-300}
+      ERROR_RATE: ${MOCK_ERROR_RATE:-0}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256m
+
+  # Load tests only: see loadtest/run_matrix.sh
+  locust:
+    profiles: [loadtest]
+    image: locustio/locust:${LOCUST_VERSION:-2.32.4}
+    volumes:
+      - ./loadtest:/mnt/locust
+      - ./eval:/eval:ro
+    networks: [claimwise]
+
+  # Not started by `up`. Run: docker compose run --rm eval python run_eval.py --label baseline
+  eval:
+    profiles: [eval]
+    build:
+      context: .
+      dockerfile: eval/Dockerfile
+    working_dir: /eval
+    environment:
+      GROQ_API_KEYS: ${GROQ_API_KEYS:-}
+    volumes:
+      - ./eval:/eval
+      - eval_cache:/cache
+    networks: [claimwise]
+    depends_on:
+      query-api:
+        condition: service_healthy
+
 secrets:
   groq_api_keys:
     environment: GROQ_API_KEYS
@@ -415,6 +471,7 @@ volumes:
   qdrant_3_data:
   redis_data:
   uploads:
+  eval_cache:
   documents:
   prometheus_data:
   grafana_data:

@@ -386,3 +386,13 @@ def test_doc_id_limits_the_search_to_that_document(client: TestClient) -> None:
     everything = client.post("/query", json={"question": "flood"}).json()
     one = client.post("/query", json={"question": "flood", "doc_id": "no-such-doc"}).json()
     assert everything["sources"] and one["abstained"] and one["sources"] == []
+
+
+@respx.mock
+def test_contexts_are_returned_only_when_requested(client: TestClient) -> None:
+    respx.post("http://embedder/embed").mock(return_value=embed_ok())
+    respx.post(LLM_URL).mock(return_value=llm_ok())
+    plain = client.post("/query", json={"question": "flood"}).json()
+    full = client.post("/query", json={"question": "flood", "include_contexts": True}).json()
+    assert plain["contexts"] is None
+    assert full["contexts"] and {"doc_id", "page", "text"} <= full["contexts"][0].keys()
