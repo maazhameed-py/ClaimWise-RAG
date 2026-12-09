@@ -13,8 +13,8 @@ RUN apt-get update \
     && useradd --system --uid 10001 app \
     && pip install "fastembed>=0.4,<1" "tiktoken>=0.8" \
     && python -c "import os, tiktoken; from fastembed import SparseTextEmbedding; tiktoken.get_encoding('cl100k_base'); SparseTextEmbedding(os.environ['SPARSE_MODEL'], cache_dir='/models')" \
-    && mkdir /uploads \
-    && chown -R app /models /uploads
+    && mkdir /uploads /documents \
+    && chown -R app /models /uploads /documents
 
 COPY libs/common /app/libs/common
 COPY services/ingestion-worker /app/services/ingestion-worker
