@@ -1,5 +1,4 @@
-# Ownership by pipeline (see docs/DEV_PLAN.md). Default: both review.
-*                                   @maazhameed-py @Muhammad-Umair-984
+# Ownership by pipeline (see docs/DEV_PLAN.md). No default owner: PRs are self-merged once CI is green.
 
 # Offline RAG, data platform, CI/CD, logging, evaluation: Umair
 /services/ingestion-api/            @Muhammad-Umair-984
