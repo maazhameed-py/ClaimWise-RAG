@@ -1,5 +1,6 @@
 import asyncio
 import itertools
+import re
 import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -20,7 +21,19 @@ from query_api.llm import LLMError, complete
 from query_api.retrieval import Chunk, RetryableStatus, embed_query, search
 from query_api.settings import Settings
 
-QUERIES = Counter("rag_queries_total", "Queries by outcome (answered or abstained)", ["outcome"])
+GREETING = re.compile(
+    r"(hi+|hello+|hey+|salam|assalam[ -]?o[ -]?alaikum"
+    r"|good (morning|afternoon|evening)|thanks?( you)?)(\s+there)?",
+    re.IGNORECASE,
+)
+GREETING_REPLY = (
+    "Hello! Ask me about motor, home, travel or personal accident insurance policies, "
+    "for example what is covered, what is excluded, or how to make a claim."
+)
+
+QUERIES = Counter(
+    "rag_queries_total", "Queries by outcome (answered, abstained or greeting)", ["outcome"]
+)
 
 
 class QueryRequest(BaseModel):
@@ -190,6 +203,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> QueryResponse:
         start = time.perf_counter()
         question = " ".join(body.question.split())
+        if GREETING.fullmatch(question.strip(" !.?")):
+            QUERIES.labels("greeting").inc()
+            return QueryResponse(
+                request_id=request_id(),
+                answer=GREETING_REPLY,
+                abstained=False,
+                sources=[],
+                latency_ms=round((time.perf_counter() - start) * 1000),
+                config={"top_k": settings.top_k, "model": "none"},
+            )
         try:
             with timed_stage(settings.service_name, "embed"):
                 async with asyncio.timeout(settings.embedder_budget_s):

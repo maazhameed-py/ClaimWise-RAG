@@ -343,3 +343,24 @@ def test_slow_main_model_leaves_time_for_the_fallback(qdrant: AsyncQdrantClient)
     use_llm(app)
     body = ask(TestClient(app)).json()
     assert body["config"]["model"] == "openai/gpt-oss-20b"
+
+
+@pytest.mark.parametrize("text", ["hi", "Hello!", "hey there", "Good morning", "thanks"])
+def test_greetings_get_a_friendly_reply_without_any_backend_call(
+    client: TestClient, text: str
+) -> None:
+    with respx.mock(assert_all_called=False) as router:
+        resp = client.post("/query", json={"question": text})
+    assert resp.status_code == 200 and router.calls.call_count == 0
+    body = resp.json()
+    assert body["abstained"] is False and body["sources"] == []
+    assert "insurance" in body["answer"]
+
+
+@pytest.mark.parametrize(
+    "text", ["hi, is flood covered?", "hello motor claim documents", "price of bitcoin"]
+)
+def test_real_questions_are_not_treated_as_greetings(client: TestClient, text: str) -> None:
+    from query_api.main import GREETING
+
+    assert GREETING.fullmatch(text.strip(" !.?")) is None
