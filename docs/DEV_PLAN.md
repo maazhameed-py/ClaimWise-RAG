@@ -64,6 +64,18 @@ Only if time allows: #28, #30, #32, #33, T2.4.2, T3.2.1, T8.2.3. #7 is closed by
 - Write `Closes` before every issue number, and list only work that is really done.
 - Umair's PR 2 unblocks real retrieval for query answers, so it follows CI directly.
 
+### Final-day rules (from 9 December 2026, deadline 10 December midday)
+
+These replace the review rules in the kickoff list and in E1. The `main` ruleset now needs 0 approvals.
+
+- **No PR review.** Open your PR, wait for green CI (lint, typecheck, test, docker-build, pr-title), then merge it yourself. Nobody approves.
+- **Merge when green, one PR at a time.** Before starting a branch, and before merging if `main` moved, pull the latest `main`.
+- **PR title needs a scope:** `type(scope): ...`. Scopes: ingestion, worker, embedder, query, llm, qdrant, gateway, obs, eval, loadtest, infra, docs. Otherwise `pr-title` fails.
+- **Stay in your own folders.** Umair: `ingestion-api`, `ingestion-worker`, `embedder`, `eval`, `data`, `.github/workflows`, `infra/qdrant`, `infra/loki`, `infra/alloy`. Maaz: `query-api`, `llm-mock`, `loadtest`, `infra/grafana`, `infra/prometheus`, `infra/traefik`, `docker-compose.yml`. Need a change in the other person's folder? Message them first.
+- **Fewer, bigger PRs are fine.** Umair may merge his PR 1 to 7 groups into fewer PRs (`Closes #n` before every issue, only for work really done).
+- **Self-review is the only review.** Check your whole diff against the task checklist and `docs/openapi.yaml` before merging. Never skip or delete tests to get green.
+- **Stuck on CI? Message, don't wait.** Do not block on the other person.
+
 ## Cross-person dependencies
 
 Most work runs in parallel. These are the places where one person's task needs the other's output, and how to avoid waiting:
