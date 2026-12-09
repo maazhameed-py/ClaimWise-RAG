@@ -36,13 +36,17 @@ def test_page_is_not_part_of_the_api_schema() -> None:
 
 def test_page_has_an_upload_form_that_sends_the_login_and_polls_the_job() -> None:
     _, html = page()
-    assert 'id="plus"' in html and 'accept="application/pdf"' in html
+    assert 'id="plus"' in html and 'accept=".pdf,application/pdf"' in html
     assert 'fetch("/ingest"' in html and '"Basic "' in html
     assert "duplicate_skipped" in html and '"failed"' in html
 
 
 def test_page_has_password_toggle_pdf_hint_history_and_uploads() -> None:
     _, html = page()
-    assert 'id="eye"' in html and "PDF files only" in html
+    assert 'id="eye"' in html and "PDF only" in html
     assert "claimwise-history" in html and 'id="new-chat"' in html
-    assert "claimwise-uploads" in html and "Only PDF files can be added" in html
+    assert (
+        "claimwise-uploads" in html
+        and "Only PDF files are supported" in html
+        and "Hide password" in html
+    )

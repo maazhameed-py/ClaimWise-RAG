@@ -92,21 +92,21 @@
         <h2>Documents</h2>
         <p class="count" style="margin:0 0 8px">Ask about all five policy documents, or add any PDF of your own.</p>
         <button class="ask" id="plus" type="button" style="width:100%">+ Add a PDF</button>
-        <input id="file" type="file" accept="application/pdf" hidden>
+        <div class="count" id="pdf-hint" style="margin-top:6px">PDF only &middot; max 50 MB</div>
+        <input id="file" type="file" accept=".pdf,application/pdf" hidden>
         <div class="scope" id="scope" hidden>
           <span id="scope-name"></span>
           <button class="plus" id="scope-clear" type="button" aria-label="Ask about all documents again">&times;</button>
         </div>
         <div class="mine" id="mine" hidden></div>
         <div class="uploadbox" id="uploadbox" hidden>
-          <div class="count">PDF files only.</div>
-          <div id="picked" class="count"></div>
+              <div id="picked" class="count"></div>
           <div class="row" id="creds">
             <input id="user" type="text" value="admin" autocomplete="username" aria-label="Upload user">
             <span class="passwrap">
               <input id="pass" type="password" autocomplete="current-password"
                 placeholder="Upload password" aria-label="Upload password">
-              <button class="link" id="eye" type="button" aria-pressed="false">Show</button>
+              <button class="link" id="eye" type="button" aria-pressed="false" aria-label="Show password" title="Show password">&#128065;</button>
             </span>
             <button class="ask" id="send" type="button">Upload</button>
             <button class="plus" id="cancel" type="button" aria-label="Cancel upload">&times;</button>
@@ -365,7 +365,8 @@ fileInput.addEventListener("change", () => {
   if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== "application/pdf")) {
     creds.hidden = true;
     document.getElementById("picked").textContent = "";
-    uploadStatus.textContent = "Only PDF files can be added. Please choose a .pdf file.";
+    uploadStatus.textContent = "Only PDF files are supported. '" + file.name + "' is a "
+      + (file.type || file.name.split(".").pop() || "unknown") + " file.";
     fileInput.value = "";
     return;
   }
@@ -378,7 +379,9 @@ send.addEventListener("click", startUpload);
 document.getElementById("eye").addEventListener("click", (ev) => {
   const show = passInput.type === "password";
   passInput.type = show ? "text" : "password";
-  ev.target.textContent = show ? "Hide" : "Show";
+  ev.target.textContent = show ? "\u{1F648}" : "\u{1F441}";
+  ev.target.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  ev.target.title = show ? "Hide password" : "Show password";
   ev.target.setAttribute("aria-pressed", String(show));
 });
 passInput.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); startUpload(); } });
