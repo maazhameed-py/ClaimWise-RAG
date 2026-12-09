@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from claimwise_common import ServiceSettings
 from pydantic import Field
 
@@ -18,3 +20,16 @@ class Settings(ServiceSettings):
     ocr_language: str = "eng"
     ocr_dpi: int = 300
     boilerplate_pattern: str = DEFAULT_BOILERPLATE
+
+    redis_url: str = "redis://redis:6379/0"
+    queue_timeout_s: int = 5  # how long to block on the queue before checking for shutdown
+    uploads_dir: Path = Path("/uploads")  # shared volume written by ingestion-api
+    qdrant_url: str = "http://qdrant:6333"
+    qdrant_timeout_s: int = 60  # an upsert carries a whole document
+    qdrant_collection: str = "policies"
+    embedder_url: str = "http://embedder:8001"
+    embedder_timeout_s: float = 60.0  # one batch of long chunks on 1 CPU takes seconds
+    embed_request_size: int = 16  # texts per /embed call (the embedder accepts up to 64)
+    sparse_model: str = "Qdrant/bm25"
+    model_cache_dir: str | None = None
+    metrics_port: int = 8002

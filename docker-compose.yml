@@ -108,6 +108,63 @@ services:
           cpus: "1.0"
           memory: 512m
 
+  ingestion-api:
+    <<: *defaults
+    image: claimwise/ingestion-api:local
+    build:
+      context: .
+      dockerfile: services/ingestion-api/Dockerfile
+    ports:
+      - "127.0.0.1:${INGESTION_API_PORT:-8003}:8003"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - uploads:/uploads
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256m
+
+  # Stateless queue consumers sharing the uploads volume: --scale ingestion-worker=3
+  ingestion-worker:
+    <<: *defaults
+    image: claimwise/ingestion-worker:local
+    build:
+      context: .
+      dockerfile: services/ingestion-worker/Dockerfile
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - uploads:/uploads
+    depends_on:
+      redis:
+        condition: service_healthy
+      qdrant-init:
+        condition: service_completed_successfully
+      embedder:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/metrics', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+
 secrets:
   groq_api_keys:
     environment: GROQ_API_KEYS
@@ -118,3 +175,4 @@ networks:
 volumes:
   qdrant_data:
   redis_data:
+  uploads:
