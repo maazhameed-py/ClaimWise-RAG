@@ -41,3 +41,9 @@ aws resourcegroupstaggingapi get-resources --region $R --tag-filters Key=Project
 ```
 
 Then remove the machine from the Tailscale admin console, delete the local key file, and check Billing the next day.
+
+## Access protection
+
+- **Uploads:** `/ingest` needs the upload password (basic auth), accepts PDFs only (checked by file signature), at most 20 MB, and is rate limited per client IP (2 requests/s, burst 10, `INGEST_RATE_PER_S` and `INGEST_RATE_BURST`).
+- **Grafana:** anonymous access is off. `admin` uses `GRAFANA_ADMIN_PASSWORD`; the marker gets the read-only `viewer` account created with `./scripts/grafana_viewer.sh <password>` on the server.
+- **Network:** the gateway listens on loopback only; the public URL is Tailscale Funnel.
