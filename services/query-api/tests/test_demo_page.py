@@ -41,10 +41,11 @@ def test_page_has_an_upload_form_that_sends_the_login_and_polls_the_job() -> Non
     assert "duplicate_skipped" in html and '"failed"' in html
 
 
-def test_page_has_password_toggle_pdf_hint_and_document_picker() -> None:
+def test_page_has_password_toggle_pdf_rules_and_document_picker() -> None:
     _, html = page()
     assert 'id="eye"' in html and "PDF only" in html and "Hide password" in html
     assert "Only PDF files are supported" in html and "claimwise-uploads" in html
+    assert "Up to 3 files at once" in html and "is over " in html
     assert 'fetch("/documents")' in html and "doc_ids" in html and 'fetch("/suggest"' in html
     assert "up to 3 documents" in html and "Searched, not used" in html
     assert "history" not in html.lower()
