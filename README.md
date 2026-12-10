@@ -55,7 +55,7 @@ docker compose up --build -d
 python scripts/ingest_dataset.py           # indexes the PDFs through the gateway (uses INGEST_AUTH=user:password)
 ```
 
-Open http://localhost:8080 (demo page), http://localhost:8080/grafana (dashboards, anonymous read-only; admin login with `GRAFANA_ADMIN_PASSWORD`) and http://localhost:8080/docs (Swagger).
+Open http://localhost:8080 (demo page), http://localhost:8080/grafana (dashboards; log in as `admin` with `GRAFANA_ADMIN_PASSWORD`, or as the read-only viewer created by `scripts/grafana_viewer.sh`) and http://localhost:8080/docs (Swagger).
 
 `INGEST_BASIC_AUTH` is a bcrypt/htpasswd line in single quotes; make one with
 `docker run --rm httpd:2.4-alpine htpasswd -nbB admin 'YourPassword'`. Keep the single quotes, or Compose will treat the `$` signs as variables.

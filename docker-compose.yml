@@ -206,7 +206,10 @@ services:
       traefik.enable: "true"
       traefik.http.routers.ingest.rule: "PathPrefix(`/ingest`)"
       traefik.http.routers.ingest.entrypoints: web
-      traefik.http.routers.ingest.middlewares: ingest-auth
+      traefik.http.routers.ingest.middlewares: ingest-limit,ingest-auth
+      traefik.http.middlewares.ingest-limit.ratelimit.average: "${INGEST_RATE_PER_S:-2}"
+      traefik.http.middlewares.ingest-limit.ratelimit.burst: "${INGEST_RATE_BURST:-10}"
+      traefik.http.middlewares.ingest-limit.ratelimit.sourcecriterion.ipstrategy.depth: "1"
       traefik.http.middlewares.ingest-auth.basicauth.users: "${INGEST_BASIC_AUTH:?set INGEST_BASIC_AUTH (user:htpasswd hash), see .env.example}"
       traefik.http.services.ingest.loadbalancer.server.port: "8003"
     depends_on:
@@ -311,8 +314,7 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD, see .env.example}
-      GF_AUTH_ANONYMOUS_ENABLED: "true" # read-only dashboards for the demo
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_ANONYMOUS_ENABLED: "false" # log in as admin or as the read-only viewer (scripts/grafana_viewer.sh)
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"

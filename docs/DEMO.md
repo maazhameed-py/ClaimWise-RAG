@@ -2,6 +2,8 @@
 
 URL: https://claimwise.tail3f9a03.ts.net · Grafana: `/grafana` · Backup: screenshots in `docs/demo/` and the local stack (`docker compose up -d`).
 
+Grafana needs a login (anonymous access is off): the marker uses the read-only `viewer` account (`./scripts/grafana_viewer.sh <password>` creates it).
+
 Before you start: open the demo page and Grafana in two tabs; check `docker compose ps` shows everything healthy on the server.
 
 | Min | Show | Say |
