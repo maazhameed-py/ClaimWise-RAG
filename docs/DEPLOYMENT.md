@@ -44,6 +44,6 @@ Then remove the machine from the Tailscale admin console, delete the local key f
 
 ## Access protection
 
-- **Uploads:** `/ingest` needs the upload password (basic auth), accepts PDFs only (checked by file signature), at most 20 MB, and is rate limited per client IP (2 requests/s, burst 10, `INGEST_RATE_PER_S` and `INGEST_RATE_BURST`).
+- **Uploads:** `/ingest` needs the upload password (basic auth), accepts PDFs only (checked by file signature), at most 20 MB, and is rate limited per client IP (2 requests/s, burst 10, `INGEST_RATE_PER_S` and `INGEST_RATE_BURST`). At most 5 uploaded documents are kept at once (a sixth is refused with `409 upload_limit`); the five policies do not count. An upload is removed with the same password (`DELETE /ingest/documents/{doc_id}`), which deletes its chunks and its kept PDF; the policies cannot be deleted.
 - **Grafana:** anonymous access is off. `admin` uses `GRAFANA_ADMIN_PASSWORD`; the marker gets the read-only `viewer` account created with `./scripts/grafana_viewer.sh <password>` on the server.
 - **Network:** the gateway listens on loopback only; the public URL is Tailscale Funnel.

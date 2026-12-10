@@ -6,10 +6,14 @@ from pathlib import Path
 from typing import Annotated
 
 from claimwise_common import AppError, get_logger, install
+from claimwise_common.collection import chunk_counts, delete_document
 from claimwise_common.jobs import JobStore
 from fastapi import Depends, FastAPI, Form, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from qdrant_client import QdrantClient
+from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 from redis import Redis
 from redis.exceptions import RedisError
 
@@ -23,6 +27,11 @@ CHUNK_BYTES = 1024 * 1024
 class IngestAccepted(BaseModel):
     job_id: str
     status: str = "queued"
+
+
+class Deleted(BaseModel):
+    doc_id: str
+    chunks_removed: int
 
 
 class IngestStatus(BaseModel):
@@ -72,7 +81,19 @@ async def save_pdf(file: UploadFile, dest: Path, max_bytes: int) -> int:
     return size
 
 
-def create_app(settings: Settings | None = None, redis: Redis | None = None) -> FastAPI:
+def get_qdrant(request: Request) -> QdrantClient:
+    client: QdrantClient = request.app.state.qdrant
+    return client
+
+
+QdrantDep = Annotated[QdrantClient, Depends(get_qdrant)]
+
+
+def create_app(
+    settings: Settings | None = None,
+    redis: Redis | None = None,
+    qdrant: QdrantClient | None = None,
+) -> FastAPI:
     settings = settings or Settings()
 
     @asynccontextmanager
@@ -85,6 +106,9 @@ def create_app(settings: Settings | None = None, redis: Redis | None = None) -> 
     app.state.settings = settings
     client = redis or Redis.from_url(settings.redis_url, decode_responses=True)
     app.state.jobs = JobStore(client)
+    app.state.qdrant = qdrant or QdrantClient(
+        url=settings.qdrant_url, timeout=settings.qdrant_timeout_s
+    )
 
     @app.get("/health/live")
     def live() -> dict[str, str]:
@@ -106,6 +130,7 @@ def create_app(settings: Settings | None = None, redis: Redis | None = None) -> 
         file: UploadFile,
         jobs: JobsDep,
         settings: SettingsDep,
+        qdrant: QdrantDep,
         doc_id: Annotated[str | None, Form()] = None,
         policy_type: Annotated[str | None, Form()] = None,
     ) -> IngestAccepted:
@@ -114,6 +139,19 @@ def create_app(settings: Settings | None = None, redis: Redis | None = None) -> 
             raise AppError("validation_error", "doc_id must match [A-Za-z0-9._-]{1,128}", 422)
         if policy_type is not None and not ID_PATTERN.fullmatch(policy_type):
             raise AppError("validation_error", "policy_type must match [A-Za-z0-9._-]", 422)
+
+        try:
+            counts = await run_in_threadpool(chunk_counts, qdrant, settings.qdrant_collection)
+        except (ResponseHandlingException, UnexpectedResponse) as exc:
+            raise AppError("vector_db_unavailable", "Vector database unavailable", 503) from exc
+        uploaded = set(counts) - set(settings.system_doc_ids)
+        if doc_id not in counts and len(uploaded) >= settings.max_uploaded_docs:
+            raise AppError(
+                "upload_limit",
+                f"At most {settings.max_uploaded_docs} uploaded documents are kept. "
+                "Delete one first.",
+                409,
+            )
 
         job_id = uuid.uuid4().hex
         dest = settings.uploads_dir / f"{job_id}.pdf"
@@ -131,6 +169,27 @@ def create_app(settings: Settings | None = None, redis: Redis | None = None) -> 
             raise AppError("queue_unavailable", "Ingestion queue is unavailable", 503) from exc
         get_logger().info("job_queued", job_id=job_id, doc_id=doc_id)
         return IngestAccepted(job_id=job_id)
+
+    @app.delete("/ingest/documents/{doc_id}", response_model=Deleted)
+    async def delete_upload(doc_id: str, settings: SettingsDep, qdrant: QdrantDep) -> Deleted:
+        """Remove an uploaded document: its chunks and the PDF kept for citations."""
+        if not ID_PATTERN.fullmatch(doc_id):
+            raise AppError("validation_error", "doc_id must match [A-Za-z0-9._-]{1,128}", 422)
+        if doc_id in settings.system_doc_ids:
+            raise AppError("forbidden", "The policy documents cannot be deleted", 403)
+        try:
+            removed = await run_in_threadpool(
+                delete_document, qdrant, settings.qdrant_collection, doc_id
+            )
+        except (ResponseHandlingException, UnexpectedResponse) as exc:
+            raise AppError("vector_db_unavailable", "Vector database unavailable", 503) from exc
+        pdf = settings.documents_dir / f"{doc_id}.pdf"
+        had_pdf = pdf.is_file()
+        pdf.unlink(missing_ok=True)
+        if not removed and not had_pdf:
+            raise AppError("not_found", "Unknown document", 404)
+        get_logger().info("document_deleted", doc_id=doc_id, chunks=removed)
+        return Deleted(doc_id=doc_id, chunks_removed=removed)
 
     @app.get("/ingest/{job_id}", response_model=IngestStatus, response_model_exclude_none=True)
     def ingest_status(job_id: str, jobs: JobsDep) -> IngestStatus:
