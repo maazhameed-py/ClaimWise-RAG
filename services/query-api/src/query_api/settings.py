@@ -23,6 +23,8 @@ class Settings(ServiceSettings):
     system_doc_ids: list[str] = list(SYSTEM_DOC_IDS)
     top_k: int = 5
     per_type_k: int = 3
+    hybrid: bool = False  # fuse dense and BM25 results (reciprocal rank fusion)
+    hybrid_pool: int = 20  # candidates taken from each retriever before fusing
     abstain_score_threshold: float = 0.30
     context_max_chars: int = 12_000  # about 3K tokens
 

@@ -22,6 +22,11 @@ for k in 3 10; do
 done
 docker compose up -d --force-recreate query-api; wait_api
 
+# Hybrid retrieval: dense and BM25 fused (config key HYBRID)
+HYBRID=true docker compose up -d --force-recreate query-api; wait_api
+run hybrid
+docker compose up -d --force-recreate query-api; wait_api
+
 # LLM: the smaller model as the main model
 LLM_MODEL=openai/gpt-oss-20b docker compose up -d --force-recreate query-api; wait_api
 run llm_gpt-oss-20b
@@ -39,5 +44,5 @@ done
 unset QDRANT_COLLECTION CHUNK_SIZE
 docker compose up -d --force-recreate ingestion-worker query-api; wait_api
 
-python3 eval/compare.py baseline topk3 topk10 llm_gpt-oss-20b chunk256 chunk1024 > eval/results/experiments.md
+python3 eval/compare.py baseline topk3 topk10 hybrid llm_gpt-oss-20b chunk256 chunk1024 > eval/results/experiments.md
 cat eval/results/experiments.md
