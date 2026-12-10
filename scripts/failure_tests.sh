@@ -47,14 +47,12 @@ row "LLM API unavailable" "query-api pointed at a dead LLM endpoint" \
     "$([ "$code" = 503 ] && echo PASS || echo CHECK)"
 docker compose up -d --force-recreate query-api >/dev/null 2>&1; wait_healthy query-api
 
-# 4. Invalid document uploaded
+# 4. Invalid document uploaded: rejected at the door by its file signature
 printf 'this is not a pdf' > /tmp/bad.pdf
-docker run --rm --network claimwise_claimwise -v /tmp:/t curlimages/curl -s -XPOST \
-    http://ingestion-api:8003/ingest -F "file=@/t/bad.pdf" >/tmp/ft.job
-job=$(sed -n 's/.*"job_id":"\([a-f0-9]*\)".*/\1/p' /tmp/ft.job); sleep 8
-status=$(docker run --rm --network claimwise_claimwise curlimages/curl -s "http://ingestion-api:8003/ingest/$job")
-row "Invalid document uploaded" "text file named bad.pdf" "$status" \
-    "$(echo "$status" | grep -q '"failed"' && echo PASS || echo CHECK)"
+reply=$(docker run --rm --network claimwise_claimwise -v /tmp:/t curlimages/curl -s -w ' HTTP %{http_code}' \
+    -XPOST http://ingestion-api:8003/ingest -F "file=@/t/bad.pdf")
+row "Invalid document uploaded" "text file named bad.pdf" "$reply" \
+    "$(echo "$reply" | grep -q 'HTTP 415' && echo PASS || echo CHECK)"
 
 # 5. Duplicate document uploaded
 f=$(ls data/Motor-Insurance-Policy-Wording.pdf)

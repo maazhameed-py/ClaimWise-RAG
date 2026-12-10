@@ -4,10 +4,11 @@
 # Restores the baseline stack at the end.
 set -euo pipefail
 
-JUDGE=${JUDGE:-openai/gpt-oss-20b}
-run() {  # label
+JUDGE=${JUDGE:-openai/gpt-oss-20b}  # SKIP_RAGAS=1 scores without the judge (Groq daily token cap)
+run() {  # label; a config that already has scores is skipped, so the script can be resumed
+  [ -f "eval/results/$1-scores.json" ] && return
   docker compose --profile eval run --rm -T eval python run_eval.py --label "$1"
-  docker compose --profile eval run --rm -T eval python score.py --label "$1" --judge-model "$JUDGE"
+  docker compose --profile eval run --rm -T eval python score.py --label "$1" --judge-model "$JUDGE" ${SKIP_RAGAS:+--skip-ragas}
 }
 wait_api() { for _ in $(seq 40); do curl -sf localhost:8080/health/ready >/dev/null && return; sleep 3; done; }
 
