@@ -79,7 +79,7 @@
   .prompt strong { font-size: 13px; }
   .uprow { display: flex; gap: 6px; align-items: stretch; }
   .uprow .doc { flex: 1; min-width: 0; }
-  .del { flex: none; padding: 0 12px; white-space: nowrap; border-radius: 10px; border: 1px solid #5c2e2e; background: transparent;
+  .del { height: 40px; margin-top: 4px; padding: 0 12px; white-space: nowrap; border-radius: 10px; border: 1px solid #5c2e2e; background: transparent;
     color: var(--bad); cursor: pointer; font-size: 12px; font-weight: 600; }
   .del:hover { background: #2a1717; }
   .prompt label { font-size: 12px; color: var(--muted); }
@@ -403,13 +403,14 @@ function renderDocs() {
 function renderUploads() {
   const mine = docs.filter((d) => !d.system);
   $("upload-count").textContent = mine.length + " of " + MAX_UPLOADED + " uploaded documents";
-  const done = mine.map((d) => {
-    const del = el("button", { class: "del", type: "button", "aria-label": "Delete " + nameOf(d.doc_id),
-      title: "Delete this document" }, "Delete");
-    del.addEventListener("click", () => askDelete(d.doc_id));
-    const card = docButton(d.doc_id, nameOf(d.doc_id), el("span", { class: "sub" }, tagOf(d.policy_type), d.pages + " pages"));
-    return el("div", { class: "uprow" }, ...(selected.includes(d.doc_id) ? [card, del] : [card]));
-  });
+  const done = mine.map((d) =>
+    docButton(d.doc_id, nameOf(d.doc_id), el("span", { class: "sub" }, tagOf(d.policy_type), d.pages + " pages")));
+  const chosen = mine.filter((d) => selected.includes(d.doc_id)).map((d) => d.doc_id);
+  if (chosen.length) {
+    const del = el("button", { class: "del", type: "button" }, "Delete selected (" + chosen.length + ")");
+    del.addEventListener("click", () => askDelete(chosen));
+    done.push(del);
+  }
   const busy = cards.map((c) => el("div", { class: "up" },
     el("div", { class: "top" }, el("b", {}, c.name), el("span", { class: "st", style: "color:" + c.color }, c.status)),
     el("div", { class: "track" }, el("i", { style: "width:" + c.pct + "%;background:" + c.color })),
@@ -688,11 +689,16 @@ function showLogin(title) {
   $("pass").focus();
 }
 
-function askDelete(id) {
-  if (!window.confirm("Delete " + nameOf(id) + "? Its pages are removed from the index and it can no longer be asked about.")) return;
+function askDelete(ids) {
+  const names = ids.map(nameOf).join(", ");
+  if (!window.confirm("Delete " + names + "? Pages are removed from the index and can no longer be asked about.")) return;
   const login = sessionStorage.getItem(SAVED);
-  if (login) deleteDoc(id, login);
-  else { toDelete = id; showLogin("Enter the upload password to delete " + nameOf(id)); }
+  if (login) deleteMany(ids, login);
+  else { toDelete = ids; showLogin("Enter the upload password to delete " + names); }
+}
+
+async function deleteMany(ids, login) {
+  for (const id of ids) if (!(await deleteDoc(id, login))) break;
 }
 
 async function deleteDoc(id, login) {
@@ -713,14 +719,16 @@ async function deleteDoc(id, login) {
     localStorage.removeItem(SUGGEST_KEY + id);
     cards = cards.filter((c) => c !== card);
     await loadDocs();
+    return true;
   } catch (e) {
     if (e.auth) {
       sessionStorage.removeItem(SAVED);
       cards = cards.filter((c) => c !== card);
-      toDelete = id;
+      toDelete = [id];
       showLogin("Wrong password. Enter the upload password to delete " + nameOf(id));
     } else Object.assign(card, { status: "Failed", note: e.message, pct: 100, color: BAD });
     renderUploads();
+    return false;
   }
 }
 
@@ -728,10 +736,10 @@ function submitLogin() {
   const login = $("user").value + ":" + $("pass").value;
   if (login.endsWith(":")) return;
   if (toDelete) {
-    const id = toDelete;
+    const ids = toDelete;
     toDelete = null;
     $("login").hidden = true;
-    deleteDoc(id, login);
+    deleteMany(ids, login);
   } else if (waiting.length) {
     $("login").hidden = true;
     cards = cards.filter((c) => c.status !== "Locked");
