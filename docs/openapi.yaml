@@ -163,6 +163,32 @@ paths:
                 $ref: "#/components/schemas/IngestStatus"
         "404":
           $ref: "#/components/responses/Error"
+  /ingest/documents/{doc_id}:
+    delete:
+      summary: Delete an uploaded document (its chunks and kept PDF); the policies cannot be deleted
+      operationId: deleteDocument
+      tags: [ingestion-api]
+      parameters:
+        - name: doc_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Chunks removed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [doc_id, chunks_removed]
+                properties:
+                  doc_id: {type: string}
+                  chunks_removed: {type: integer}
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
   /health/live:
     get:
       summary: Process is up

@@ -46,6 +46,7 @@ def test_page_has_password_toggle_pdf_rules_and_document_picker() -> None:
     assert 'id="eye"' in html and "PDF only" in html and "Hide password" in html
     assert "Only PDF files are supported" in html and "claimwise-uploads" in html
     assert "Up to 3 files at once" in html and "is over " in html
+    assert "/ingest/documents/" in html and "Delete one first" in html
     assert 'fetch("/documents")' in html and "doc_ids" in html and 'fetch("/suggest"' in html
     assert "up to 3 documents" in html and "Searched, not used" in html
     assert "history" not in html.lower()

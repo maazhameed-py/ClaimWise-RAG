@@ -200,13 +200,16 @@ services:
       dockerfile: services/ingestion-api/Dockerfile
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-policies}
     volumes:
       - uploads:/uploads
+      - documents:/documents
     labels:
       traefik.enable: "true"
       traefik.http.routers.ingest.rule: "PathPrefix(`/ingest`)"
       traefik.http.routers.ingest.entrypoints: web
-      traefik.http.routers.ingest.middlewares: ingest-limit,ingest-auth
+      traefik.http.routers.ingest.middlewares: ingest-limit,ingest-quiet,ingest-auth
+      traefik.http.middlewares.ingest-quiet.headers.customresponseheaders.WWW-Authenticate: "" # no browser sign-in pop-up; the page asks for the password itself
       traefik.http.middlewares.ingest-limit.ratelimit.average: "${INGEST_RATE_PER_S:-2}"
       traefik.http.middlewares.ingest-limit.ratelimit.burst: "${INGEST_RATE_BURST:-10}"
       traefik.http.middlewares.ingest-limit.ratelimit.sourcecriterion.ipstrategy.depth: "1"
