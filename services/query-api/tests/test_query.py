@@ -15,7 +15,7 @@ from qdrant_client import AsyncQdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException
 from query_api.answer import ABSTAIN_ANSWER, build_messages, resolve_citations
 from query_api.main import create_app, get_http, get_llm_http, get_llm_keys, get_qdrant
-from query_api.retrieval import Chunk, detect_policy_types
+from query_api.retrieval import Chunk, detect_policy_types, fuse, search
 from query_api.settings import Settings
 
 COLLECTION = "policies"
@@ -219,7 +219,11 @@ def test_answer_returns_only_cited_sources_and_records_usage(client: TestClient)
     assert body["answer"] == "Medical is excluded [2]."
     assert body["abstained"] is False
     assert [(s["ref"], s["doc_id"]) for s in body["sources"]] == [(2, "travel-medical")]
-    assert body["config"] == {"top_k": 2, "model": "openai/gpt-oss-120b"}
+    assert body["config"] == {
+        "top_k": 2,
+        "model": "openai/gpt-oss-120b",
+        "retrieval": "dense",
+    }
     sent = route.calls.last.request
     assert sent.headers["Authorization"] == "Bearer key-a"
     assert b"[1] (motor-private-car, p. 7, Perils covered) text 1" in sent.content
@@ -448,3 +452,43 @@ def test_query_searches_only_the_selected_documents(client: TestClient) -> None:
 def test_query_rejects_more_than_three_documents(client: TestClient) -> None:
     resp = client.post("/query", json={"question": "q", "doc_ids": ["a", "b", "c", "d"]})
     assert resp.status_code == 422
+
+
+def scored(point_id: int, score: float) -> models.ScoredPoint:
+    return models.ScoredPoint(id=point_id, version=0, score=score, payload=None)
+
+
+def test_fuse_ranks_by_agreement_and_keeps_dense_score() -> None:
+    dense = [scored(1, 0.9), scored(2, 0.8), scored(3, 0.7)]
+    sparse = [scored(3, 12.0), scored(4, 9.0), scored(2, 5.0)]
+    fused = fuse(dense, sparse, limit=4)
+    assert [p.id for p in fused] == [3, 2, 1, 4]
+    assert [p.score for p in fused] == [0.7, 0.8, 0.9, 0.0]
+
+
+@pytest.mark.asyncio
+async def test_hybrid_search_finds_exact_term_dense_ranks_last() -> None:
+    client = AsyncQdrantClient(":memory:")
+    await client.create_collection(
+        COLLECTION,
+        vectors_config={"dense": models.VectorParams(size=2, distance=models.Distance.COSINE)},
+        sparse_vectors_config={"sparse": models.SparseVectorParams()},
+    )
+    rows = [([1.0, 0.0], [5], "alpha"), ([0.9, 0.1], [6], "beta"), ([0.0, 1.0], [7], "clause 4.2")]
+    await client.upsert(
+        COLLECTION,
+        points=[
+            models.PointStruct(
+                id=i,
+                vector={"dense": dense, "sparse": models.SparseVector(indices=idx, values=[1.0])},
+                payload=chunk_payload("motor-private-car", i, None, text),
+            )
+            for i, (dense, idx, text) in enumerate(rows, start=1)
+        ],
+    )
+    query = models.SparseVector(indices=[7], values=[1.0])
+    dense_only = await search(client, COLLECTION, [1.0, 0.0], "q", 2, 3)
+    hybrid = await search(client, COLLECTION, [1.0, 0.0], "q", 2, 3, bm25=query, pool=3)
+    assert "clause 4.2" not in [c.text for c in dense_only]
+    assert "clause 4.2" in [c.text for c in hybrid]
+    assert max(c.score for c in hybrid) == pytest.approx(1.0)

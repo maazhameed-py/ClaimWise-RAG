@@ -6,6 +6,7 @@ from embedder import main
 from embedder.embedding import QUERY_PREFIX
 from embedder.settings import Settings
 from fastapi.testclient import TestClient
+from fastembed.sparse.sparse_embedding_base import SparseEmbedding
 from numpy.typing import NDArray
 
 
@@ -31,6 +32,7 @@ def model() -> FakeModel:
 @pytest.fixture
 def client(model: FakeModel, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setattr(main, "load_model", lambda _: model)
+    monkeypatch.setattr(main, "load_sparse_model", lambda _: FakeSparse())
     with TestClient(main.create_app(Settings())) as c:
         yield c
 
@@ -91,3 +93,19 @@ def test_metrics_record_batch_size_and_latency(client: TestClient) -> None:
     text = client.get("/metrics").text
     assert "embed_batch_size_count" in text
     assert 'stage_duration_seconds_count{service="embedder",stage="embed"}' in text
+
+
+class FakeSparse:
+    def query_embed(self, texts: list[str]) -> Iterator[SparseEmbedding]:
+        for text in texts:
+            yield SparseEmbedding(
+                indices=np.array([len(text), 7]), values=np.array([1.0, 0.5], dtype=np.float32)
+            )
+
+
+def test_sparse_query_vectors_only_when_asked(client: TestClient) -> None:
+    plain = client.post("/embed", json={"texts": ["abc"], "kind": "query"}).json()
+    assert plain["sparse"] is None
+    client.app.state.sparse_model = FakeSparse()  # type: ignore[attr-defined]
+    body = client.post("/embed", json={"texts": ["abc"], "kind": "query", "sparse": True}).json()
+    assert body["sparse"] == [{"indices": [3, 7], "values": [1.0, 0.5]}]

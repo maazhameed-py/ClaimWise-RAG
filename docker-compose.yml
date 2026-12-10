@@ -156,6 +156,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       TOP_K: ${TOP_K:-5}
+      HYBRID: ${HYBRID:-false}
       ABSTAIN_SCORE_THRESHOLD: ${ABSTAIN_SCORE_THRESHOLD:-0.30}
       LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
       LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-openai/gpt-oss-20b}

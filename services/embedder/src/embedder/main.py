@@ -5,7 +5,7 @@ from typing import Annotated
 from claimwise_common import install, timed_stage
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
-from fastembed import TextEmbedding
+from fastembed import SparseTextEmbedding, TextEmbedding
 from prometheus_client import Histogram
 from pydantic import BaseModel, Field
 
@@ -20,18 +20,36 @@ BATCH_SIZE = Histogram(
 class EmbedRequest(BaseModel):
     texts: list[str] = Field(min_length=1, max_length=64)
     kind: Kind = "document"
+    sparse: bool = False
+
+
+class SparseVector(BaseModel):
+    indices: list[int]
+    values: list[float]
 
 
 class EmbedResponse(BaseModel):
     model: str
     dim: int
     vectors: list[list[float]]
+    sparse: list[SparseVector] | None = None
 
 
 def load_model(settings: Settings) -> Model:
     return TextEmbedding(
         settings.embed_model, cache_dir=settings.model_cache_dir, threads=settings.embed_threads
     )
+
+
+def load_sparse_model(settings: Settings) -> SparseTextEmbedding:
+    return SparseTextEmbedding(settings.sparse_model, cache_dir=settings.model_cache_dir)
+
+
+def sparse_query_vectors(model: SparseTextEmbedding, texts: list[str]) -> list[SparseVector]:
+    return [
+        SparseVector(indices=[int(i) for i in v.indices], values=[float(x) for x in v.values])
+        for v in model.query_embed(texts)
+    ]
 
 
 def get_model(request: Request) -> Model:
@@ -48,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.model = load_model(settings)
+        app.state.sparse_model = load_sparse_model(settings)
         yield
 
     app = FastAPI(title="embedder", lifespan=lifespan)
@@ -70,10 +89,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Sync handler: FastAPI runs it in a threadpool, so inference doesn't block the event loop.
     @app.post("/embed", response_model=EmbedResponse)
-    def embed_texts(body: EmbedRequest, model: ModelDep) -> EmbedResponse:
+    def embed_texts(body: EmbedRequest, request: Request, model: ModelDep) -> EmbedResponse:
         BATCH_SIZE.observe(len(body.texts))
         with timed_stage(settings.service_name, "embed"):
             vectors = embed(model, body.texts, body.kind, settings.embed_batch_size)
-        return EmbedResponse(model=settings.embed_model, dim=len(vectors[0]), vectors=vectors)
+            sparse = (
+                sparse_query_vectors(request.app.state.sparse_model, body.texts)
+                if body.sparse
+                else None
+            )
+        return EmbedResponse(
+            model=settings.embed_model, dim=len(vectors[0]), vectors=vectors, sparse=sparse
+        )
 
     return app

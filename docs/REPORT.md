@@ -11,7 +11,7 @@ ClaimWise answers insurance-policy questions with page-level citations, or says 
 | Two pipelines, queue between upload and processing (Redis list, job hash, dead-letter list) | Uploads return `202` at once; OCR and embedding cannot slow queries; workers scale on their own | Redis is a single point of failure for jobs (AOF enabled) |
 | Separate `embedder` service used by both pipelines | One embedding model for indexing and querying, as required; scales on its own | One more network hop (about 50 ms) |
 | Qdrant 3 nodes, 3 shards, replication factor 2, write consistency 1 | Survives one node down for reads and writes | 6 shard copies on a 2 vCPU host; memory bound |
-| Named vectors: dense (bge-small, 384) and sparse (BM25) | Sparse is indexed for hybrid use | The query path is dense only so far; the sparse vectors cost storage without a quality gain yet |
+| Named vectors: dense (bge-small, 384) and sparse (BM25) | Sparse is indexed for hybrid use | Hybrid retrieval is implemented but off by default (`HYBRID=true`); it gave no clear gain on this question set (section 4) |
 | Chunks split on section boundaries, 512 tokens, 10% overlap, section and page in the payload | Citations point to a page and section | OCR'd pages (3 of 5 documents) carry typos that propagate to chunks |
 | Deterministic point IDs (uuid5) and SHA-256 document hash | A retried job overwrites rather than duplicates; a repeated upload is skipped | A changed file with the same name is a new document |
 | Abstention by three gates: similarity threshold (0.30), "not found" from the model, and no valid citation | The assignment rewards refusing unsupported answers | Some answerable questions are refused (Section 5) |
@@ -47,8 +47,20 @@ With 40 answerable questions one question is 0.025, so differences of one or two
 - **Chunk size.** 256-token chunks matched the baseline's answer rate with the best citation accuracy (0.85), because a small chunk points to the exact page. 1024-token chunks found the right page most often (0.975) but answered less, since the answer is diluted in a large passage. Chunk size 512 or 256 is a good choice; 256 is a candidate default.
 - **Ragas.** Baseline: faithfulness 0.70, answer relevancy 0.85, context precision 0.61, context recall 0.82, answer correctness 0.66. Top-3: 0.57, 0.85, 0.60, 0.82, 0.65. Faithfulness falls with less context. Top-10 scores (0.67, 0.83, 0.69, 0.85, 0.69) are partial: Groq's daily limit for the judge model (200,000 tokens per organisation) ran out and 28% of the judge calls for that run failed, none of them in the first 29 questions. The baseline and top-3 runs lost 9% and 7.5% of judge calls. The LLM and chunk-size experiments were therefore scored without the judge; the table above uses only judge-free metrics so all six configurations are comparable.
 
-**Failure analysis.** Four answerable baseline questions were wrongly refused with "I could not find this": two cross-document questions (Q26, Q33) and two questions asking for a list of exclusions (Q38, Q40). For Q26 and Q33 Ragas context recall is 1.0, so the right passages were retrieved and the refusal came from the model or the citation gate; for Q38 and Q40 context recall is 0, so retrieval missed the passage. We have not confirmed the root causes. The refusal gates are deliberately strict: a wrong confident answer about a claim is worse than "I could not find it". Improvement options are a reranker, hybrid retrieval (sparse vectors are already indexed), and better handling of list-style questions.
+**Failure analysis.** Four answerable baseline questions were wrongly refused with "I could not find this": two cross-document questions (Q26, Q33) and two questions asking for a list of exclusions (Q38, Q40). For Q26 and Q33 Ragas context recall is 1.0, so the right passages were retrieved and the refusal came from the model or the citation gate; for Q38 and Q40 context recall is 0, so retrieval missed the passage. We have not confirmed the root causes. The refusal gates are deliberately strict: a wrong confident answer about a claim is worse than "I could not find it". Improvement options are a reranker and better handling of list-style questions. Hybrid retrieval was tried (next paragraph).
 
+
+**Hybrid retrieval experiment.** Dense and BM25 results are fused with reciprocal rank fusion (`HYBRID=true`, off by default; the abstain threshold still uses the dense score). Same 50 questions, judge-free metrics, one run each:
+
+| Metric | Dense (baseline) | Hybrid |
+|---|---|---|
+| Retrieval hit rate | 0.95 | 0.975 |
+| Citation hit rate | 0.825 | 0.875 |
+| Answered when answerable | 0.90 | 0.875 |
+| Abstained on unanswerable / irrelevant | 1.0 / 1.0 | 1.0 / 1.0 |
+| Latency p50 / p95 (ms) | 627 / 927 | 554 / 1131 |
+
+On the 40 answerable questions the right page was in the retrieved set for 92.5% (dense) and 95% (hybrid) of questions, with a mean reciprocal rank of 0.784 and 0.779. Per question, hybrid gained 4 (Q09, Q20, Q26, Q40) and lost 4 (Q31, Q32, Q36, Q37); a second dense run changed 2 questions with identical retrieval, so model non-determinism alone moves a few questions. Retrieval is deterministic: the dense rerun returned the same pages as the baseline for all 50 questions, while hybrid changed the retrieved page set on 39. Conclusion: a small retrieval gain (about one question) and no clear end-to-end gain, so hybrid stays off. This was not judged with Ragas, and 50 questions with one run cannot show a small effect; whether it helps on exact-term documents such as clause numbers or codes, or on other uploaded documents, was not tested. Results: `eval/results/hybrid-*` and `eval/results/dense-rerun-*`.
 
 ## 5. Load testing
 
@@ -120,7 +132,7 @@ Additional behaviours verified by tests: an empty or encrypted PDF fails with a 
 - The Ragas scores are from a small judge model and a 40-question set, so they are noisy; judge-free metrics are the reliable comparison.
 
 **Improvements, in priority order**
-1. Hybrid retrieval (dense plus sparse fusion) and a reranker, targeting the cross-document and conditional questions.
+1. A reranker, targeting the cross-document and conditional questions. Hybrid retrieval is already built (no clear gain on these 50 questions); testing it on exact-term documents needs a larger question set and several runs per setting.
 2. Better OCR or a text-layer fallback for the scanned pages, and a check of why list-style questions are missed.
 3. A response cache in Redis for repeated questions, and a paid LLM tier for load testing and a stable judge.
 4. Move to two or more hosts (or a managed Qdrant) so replicas add real capacity, and run Redis with a replica.

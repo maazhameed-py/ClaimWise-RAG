@@ -168,7 +168,7 @@ async def generate(
     settings: Settings,
 ) -> tuple[tuple[str, list[Source]] | None, str]:
     """(cited answer and sources, or None to abstain), and the model used."""
-    if not chunks or chunks[0].score < settings.abstain_score_threshold:
+    if not chunks or max(c.score for c in chunks) < settings.abstain_score_threshold:
         get_logger().info("abstained", reason="low_score")
         return None, settings.llm_model
     messages, blocks = build_messages(question, chunks, settings.context_max_chars)
@@ -356,7 +356,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             with timed_stage(settings.service_name, "embed"):
                 async with asyncio.timeout(settings.embedder_budget_s):
-                    vector = await embed_query(http, question)
+                    vector, bm25 = await embed_query(http, question, settings.hybrid)
         except (httpx.HTTPError, RetryableStatus, TimeoutError) as exc:
             raise AppError("embedder_unavailable", "Embedding service unavailable", 503) from exc
         try:
@@ -369,6 +369,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     settings.top_k,
                     settings.per_type_k,
                     body.doc_ids or ([body.doc_id] if body.doc_id else None),
+                    bm25,
+                    settings.hybrid_pool,
                 )
         except (ResponseHandlingException, UnexpectedResponse) as exc:
             raise AppError("vector_db_unavailable", "Vector database unavailable", 503) from exc
@@ -383,7 +385,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             abstained=result is None,
             sources=sources,
             latency_ms=round((time.perf_counter() - start) * 1000),
-            config={"top_k": settings.top_k, "model": model},
+            config={
+                "top_k": settings.top_k,
+                "model": model,
+                "retrieval": "hybrid" if settings.hybrid else "dense",
+            },
             contexts=[Context(doc_id=c.doc_id, page=c.page, text=c.text) for c in chunks]
             if body.include_contexts
             else None,

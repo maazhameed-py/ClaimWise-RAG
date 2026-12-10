@@ -7,7 +7,7 @@ WORKDIR /app
 # Bake the model into its own layer before the code, so code changes don't re-download it.
 RUN useradd --system --uid 10001 app \
     && pip install "fastembed>=0.4,<1" \
-    && python -c "import os; from fastembed import TextEmbedding; TextEmbedding(os.environ['EMBED_MODEL'], cache_dir='/models')" \
+    && python -c "import os; from fastembed import SparseTextEmbedding, TextEmbedding; TextEmbedding(os.environ['EMBED_MODEL'], cache_dir='/models'); SparseTextEmbedding('Qdrant/bm25', cache_dir='/models')" \
     && chown -R app /models
 
 COPY libs/common /app/libs/common

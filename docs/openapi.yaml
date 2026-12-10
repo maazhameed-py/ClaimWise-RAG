@@ -369,6 +369,10 @@ components:
           enum: [document, query]
           default: document
           description: "`query` adds the bge retrieval prefix; vectors are normalised either way"
+        sparse:
+          type: boolean
+          default: false
+          description: Also return BM25 query vectors (used by hybrid retrieval)
     EmbedResponse:
       type: object
       required: [model, dim, vectors]
@@ -385,6 +389,22 @@ components:
             type: array
             items:
               type: number
+        sparse:
+          type: array
+          nullable: true
+          description: One BM25 vector per text; present only when requested
+          items:
+            type: object
+            required: [indices, values]
+            properties:
+              indices:
+                type: array
+                items:
+                  type: integer
+              values:
+                type: array
+                items:
+                  type: number
     IngestAccepted:
       type: object
       required: [job_id, status]
